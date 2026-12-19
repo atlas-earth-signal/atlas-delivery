@@ -1,0 +1,49 @@
+{
+  "name": "@atlas-earth-signal/earth-signal-delivery",
+  "version": "0.1.0",
+  "description": "Alert card rendering and notification delivery for disaster information.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com",
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "gts lint",
+    "fix": "gts fix",
+    "test": "node --test \"src/*.test.ts\" \"scripts/*.test.ts\"",
+    "check-public": "bash scripts/check-public.sh",
+    "verify": "npm run check-public && npm run lint && npm run typecheck && npm run build && npm test",
+    "flash-qa": "node scripts/flash-qa.ts",
+    "flash-qa:check": "node scripts/flash-qa.ts --check-only",
+    "embed-qa": "node scripts/embed-qa.ts",
+    "embed-qa:check": "node scripts/embed-qa.ts --check-only",
+    "quake-map-qa": "node scripts/quake-map-qa.ts"
+  },
+  "dependencies": {
+    "@atlas-earth-signal/earth-signal-core": "^0.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "expect": "^30.5.2",
+    "gts": "^7.0.0",
+    "typescript": "^5.9.3"
+  },
+  "optionalDependencies": {
+    "@resvg/resvg-js": "^2.6.2"
+  }
+}
