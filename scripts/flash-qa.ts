@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 /**
- * -----------------------------------------------------------------
- * 速報画像QAハーネス（Flash-image QA harness）。
+ * ⚠️ 速報画像QAハーネス（Flash-image QA harness）。
  *
  * 再現可能なサンプル行列（34種別×7変種: normal／long／no-location／
  * overseas／extreme／missing／hostile）を生成し、全カードに対して
@@ -27,7 +26,6 @@
  *
  * 終了コード: エラーレベル問題が見つかれば1（--fail-on-warn時の警告、
  * --require-png時のPNGスキップでも1）。
- * -----------------------------------------------------------------
  */
 import {mkdirSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
@@ -155,9 +153,7 @@ function parseArgs(argv: string[]): Args {
 }
 
 /**
- * ------------------
- * サンプル集合: 全種別のnormalカード＋速報種別の全変種。
- * ------------------
+ * 🖼️ サンプル集合: 全種別のnormalカード＋速報種別の全変種。
  */
 function isSample(qaCase: FlashQaCase): boolean {
   return (
@@ -367,11 +363,10 @@ async function main(): Promise<void> {
     );
   }
 
-  /* ------------------
-     --require-png はPNGが実際に生成された場合だけ成功とする。
+  /* 🖼️ --require-png はPNGが実際に生成された場合だけ成功とする。
      --check-only や --png none との組み合わせで未生成のまま
      成功扱いにしない。
-     ------------------ */
+   */
   if (
     errors.length ||
     (args.failOnWarn && warnings.length) ||

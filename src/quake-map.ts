@@ -19,9 +19,7 @@ import {
 import {cleanText, escapeXml, FONT_STACK, jstParts} from './text.ts';
 
 /**
- * ------------------
- * 震度・市区町村基盤の公開API（実体はintensity.ts/municipality.ts）。
- * ------------------
+ * 🌋 震度・市区町村基盤の公開API（実体はintensity.ts/municipality.ts）。
  */
 export {
   DISTRIBUTION_COLORS,
@@ -47,8 +45,7 @@ export {
 } from './municipality.ts';
 
 /**
- * ------------------------------------------------------------------
- * 震度分布図（各地域の震度情報）レンダラー。
+ * 🌋 震度分布図（各地域の震度情報）レンダラー。
  *
  * 観測点別震度（metadata.intensityPoints、P2P地震情報のpoints由来）
  * がある国内地震では、気象庁の細分区域（各地域の震度情報の
@@ -68,7 +65,6 @@ export {
  *
  * 市区町村基盤は municipality.ts、震度クラスの定義は
  * intensity.ts。本ファイルは分布図のレイアウト描画を担う。
- * ------------------------------------------------------------------
  */
 
 export interface QuakeMapInput {
@@ -82,26 +78,20 @@ export interface QuakeMapInput {
   occurredAt?: string | null;
   firstSeenAt?: string | null;
   /**
-   * ------------------
-   * 保存状態。終了時は掲載終了注記を出す。
-   * ------------------
+   * 📁 保存状態。終了時は掲載終了注記を出す。
    */
   status?: 'active' | 'resolved' | 'expired';
   metadata?: Record<string, unknown>;
 }
 
 /**
- * ------------------
- * 震度分布図の任意指定。出典・帰属・値の確定度注記と寸法。
- * ------------------
+ * 🌋 震度分布図の任意指定。出典・帰属・値の確定度注記と寸法。
  */
 export interface QuakeMapOptions {
   sourceName?: string | null;
   attribution?: string | null;
   /**
-   * ------------------
-   * 値の確定度注記（速報値/精査値等）。フッターに載せる。
-   * ------------------
+   * 💡 値の確定度注記（速報値/精査値等）。フッターに載せる。
    */
   valueNote?: string | null;
   width?: number;
@@ -109,9 +99,7 @@ export interface QuakeMapOptions {
 }
 
 /**
- * ------------------
- * バッジ配置の試行オフセット（12px刻み、代表点に近い順）。
- * ------------------
+ * 💡 バッジ配置の試行オフセット（12px刻み、代表点に近い順）。
  */
 const BADGE_OFFSETS: [number, number][] = (() => {
   const offsets: [number, number][] = [];
@@ -124,18 +112,14 @@ const BADGE_OFFSETS: [number, number][] = (() => {
 })();
 
 /**
- * ------------------
- * 分布図形式で描けるイベントかどうか。
- * ------------------
+ * 💡 分布図形式で描けるイベントかどうか。
  */
 export function hasIntensityDistribution(event: QuakeMapInput): boolean {
   if (event.kind !== 'quake') return false;
   const lat = event.latitude;
   const lon = event.longitude;
-  // ------------------
-  // NaN は範囲比較をすべて素通りするため、有限性を先に確認する
+  // ✅ NaN は範囲比較をすべて素通りするため、有限性を先に確認する
   // （NaN中心の分布図が描かれる不具合があった）。
-  // ------------------
   if (
     typeof lat !== 'number' ||
     typeof lon !== 'number' ||
@@ -143,15 +127,13 @@ export function hasIntensityDistribution(event: QuakeMapInput): boolean {
     !Number.isFinite(lon)
   )
     return false;
-  // ------------------
-  // 震源が陸域の外でも、国内の震度観測があれば分布図で描く。
+  // 🌋 震源が陸域の外でも、国内の震度観測があれば分布図で描く。
   // 北海道東方沖・千島海溝・カムチャツカ沖の大地震は震源が
   // 東経147度以東や北緯47度以北になり、国内地図の範囲で
   // 切ると最も重要な地震ほど分布図にならなかった。範囲は
   // 日本周辺の海溝帯まで広げ、それより遠い海外地震は
   // 通常カードへ戻す（区域対応付けが2区域以上あることも
   // 下で必須のため、国内観測のない海外地震は描かれない）。
-  // ------------------
   if (lon < 120 || lon > 162 || lat < 18 || lat > 56) return false;
   return regionScalesOf(intensityPointsOf(event)).size >= 2;
 }
@@ -203,10 +185,8 @@ function shapesPath(view: View, rings: [number, number][][]): string {
 let overviewLandCache: string | null = null;
 
 /**
- * ------------------------------------------------------------------
- * 概観図の陸地パス。表示範囲は固定（東アジア）のため、世界海岸線と
+ * 📁 概観図の陸地パス。表示範囲は固定（東アジア）のため、世界海岸線と
  * 都道府県形状のパス文字列は一度だけ作って使い回す。
- * ------------------------------------------------------------------
  */
 function overviewLandPaths(view: View): string {
   if (overviewLandCache !== null) return overviewLandCache;
@@ -237,10 +217,8 @@ function textOn(hex: string): string {
 }
 
 /**
- * ------------------------------------------------------------------
- * 震度分布図SVG（1200x675基準、他サイズは等比縮小）。
+ * 🌋 震度分布図SVG（1200x675基準、他サイズは等比縮小）。
  * 描けない場合はnull（呼び出し側が通常カードへフォールバック）。
- * ------------------------------------------------------------------
  */
 export function renderQuakeDistributionSvg(
   event: QuakeMapInput,
@@ -263,9 +241,7 @@ export function renderQuakeDistributionSvg(
   const points = intensityPointsOf(event);
   const regionScales = regionScalesOf(points);
   if (regionScales.size < 2) return null;
-  // ------------------
-  // 地点数は観測点のみで数える（地域発表と二重に数えない）。
-  // ------------------
+  // 💡 地点数は観測点のみで数える（地域発表と二重に数えない）。
   const stationPoints = points.filter(p => !p.isArea);
   const counts = intensityCounts(stationPoints.length ? stationPoints : points);
   const maxScale = [...regionScales.values()].sort(
@@ -277,16 +253,12 @@ export function renderQuakeDistributionSvg(
     m => m.region !== null && regionScales.has(m.region),
   );
 
-  // ------------------
-  // 表示範囲：塗り分け区域＋震源を含む範囲に余白を付ける。
-  // ------------------
+  // 🌋 表示範囲：塗り分け区域＋震源を含む範囲に余白を付ける。
   let minLon = lon;
   let maxLon = lon;
   let minLat = lat;
   let maxLat = lat;
-  // ------------------
-  // 表示範囲は震度3以上の区域を基準にし、遠方の震度1・2で引き伸ばさない。
-  // ------------------
+  // 🌋 表示範囲は震度3以上の区域を基準にし、遠方の震度1・2で引き伸ばさない。
   const boundShapes = regionShapes.filter(
     shape =>
       INTENSITY_ORDER.indexOf(
@@ -302,11 +274,9 @@ export function renderQuakeDistributionSvg(
   const mapW = 908;
   const mapH = 560;
   const cosLat = Math.cos((((minLat + maxLat) / 2) * Math.PI) / 180);
-  // ------------------
-  // 上限は広域震度（北海道〜関東で震度3以上）でも基準範囲が
+  // 🌋 上限は広域震度（北海道〜関東で震度3以上）でも基準範囲が
   // 切り取られない広さ。狭い上限では南北端の塗り・バッジが
   // 地図外へ出ていた。
-  // ------------------
   const latSpan = Math.min(
     16,
     Math.max(
@@ -341,13 +311,11 @@ export function renderQuakeDistributionSvg(
     '<g clip-path="url(#atlas-quake-map-clip)">',
   ];
 
-  // ------------------
-  // 基盤は塗りと同じ市区町村データで描く。別出典の都道府県
+  // 📄 基盤は塗りと同じ市区町村データで描く。別出典の都道府県
   // ポリゴンを重ねると輪郭が数pxずれて二重線・隙間になるため、
   // 陸地・県境・海岸線まで全て市区町村ポリゴンから導出する。
   // 個別簡略化で隣接ポリゴン間に生じる1px前後の隙間は、
   // 塗りと同色の太めの輪郭線で閉じる。
-  // ------------------
   const inView = municipalities().filter(
     m =>
       m.bbox[2] >= view.centerLon - viewLonHalf &&
@@ -355,10 +323,8 @@ export function renderQuakeDistributionSvg(
       m.bbox[3] >= view.centerLat - viewLatHalf &&
       m.bbox[1] <= view.centerLat + viewLatHalf,
   );
-  // ------------------
-  // 塗りは色ごとに1本のパスへ束ねる。市区町村ごとに要素を出すと
+  // 🖼️ 塗りは色ごとに1本のパスへ束ねる。市区町村ごとに要素を出すと
   // SVGが膨らみ、ラスタライズも遅くなる（見た目は変わらない）。
-  // ------------------
   const baseRings: [number, number][][] = [];
   for (const muni of inView) {
     if (muni.region !== null && regionScales.has(muni.region)) continue;
@@ -371,11 +337,9 @@ export function renderQuakeDistributionSvg(
         'stroke-width="1.6" stroke-linejoin="round"/>',
     );
   }
-  // ------------------
-  // 区域塗り分け：構成市区町村を束ねて区域の最大震度色で塗る。
+  // 🌋 区域塗り分け：構成市区町村を束ねて区域の最大震度色で塗る。
   // 市区町村境は細い白線、区域境は後段の輪郭で際立たせる。
   // 弱い順に描き、強い色を上にする。
-  // ------------------
   const filledShapes = inView
     .filter(m => m.region !== null && regionScales.has(m.region))
     .sort(
@@ -403,9 +367,7 @@ export function renderQuakeDistributionSvg(
       );
     }
   }
-  // ------------------
-  // 市区町村境の細線（塗りの上では白、未観測区域では灰）。
-  // ------------------
+  // 💡 市区町村境の細線（塗りの上では白、未観測区域では灰）。
   const filledRings: [number, number][][] = [];
   const unfilledRings: [number, number][][] = [];
   for (const muni of inView) {
@@ -426,10 +388,8 @@ export function renderQuakeDistributionSvg(
         'stroke-opacity="0.5" stroke-width="0.5"/>',
     );
   }
-  // ------------------
-  // 都道府県境・海岸線は市区町村ポリゴンから導出した辺だけを
+  // 💡 都道府県境・海岸線は市区町村ポリゴンから導出した辺だけを
   // 描くため、塗りの輪郭と完全に一致し二重線にならない。
-  // ------------------
   let borderPath = '';
   for (const segment of prefectureBorderSegmentsIn(
     view.centerLon - viewLonHalf,
@@ -452,22 +412,14 @@ export function renderQuakeDistributionSvg(
     );
   }
 
-  // ------------------
-  // 主要都市名（震源・タイトル帯と重なるものは落とす）。
-  // ------------------
+  // 🌋 主要都市名（震源・タイトル帯と重なるものは落とす）。
   const [mx, my] = project(view, lon, lat);
   const labelBoxes: [number, number, number, number][] = [
-    // ------------------
-    // タイトル帯。
-    // ------------------
+    // 💡 タイトル帯。
     [0, 0, 622, 92],
-    // ------------------
-    // 塗りの意味の注記帯。
-    // ------------------
+    // 💡 塗りの意味の注記帯。
     [10, mapH - 38, 330, 28],
-    // ------------------
-    // 震源ラベル。
-    // ------------------
+    // 🌋 震源ラベル。
     [mx - 27, my + 17, 54, 26],
   ];
   for (const city of JP_CITIES) {
@@ -503,11 +455,9 @@ export function renderQuakeDistributionSvg(
     );
   }
 
-  // ------------------
-  // 区域バッジ：震度2以上の区域に、その区域の最大震度を丸印で
+  // 🌋 区域バッジ：震度2以上の区域に、その区域の最大震度を丸印で
   // 置く。位置は構成市区町村の重心平均で、タイトル帯・震源・
   // 都市名・他のバッジと重なるものは落とす（強い区域を優先）。
-  // ------------------
   const badgeRegions = [...regionScales.entries()]
     .filter(
       ([, scale]) =>
@@ -530,20 +480,14 @@ export function renderQuakeDistributionSvg(
     if (!representative) continue;
     const [cx0, cy0] = project(view, representative[0], representative[1]);
     const r = scale === maxScale ? 17 : 15;
-    // ------------------
-    // 代表点が画面外の区域は、端へ寄せたバッジを出さない。
-    // ------------------
+    // 🖥️ 代表点が画面外の区域は、端へ寄せたバッジを出さない。
     if (cx0 < r || cx0 > mapW - r || cy0 < r || cy0 > mapH - r) continue;
-    // ------------------
-    // 重なる場合は周辺へずらして置く（最大震度を落とさない）。
+    // 🌋 重なる場合は周辺へずらして置く（最大震度を落とさない）。
     // ずらした先がその区域の塗りの外（海・隣区域）になる候補は
     // 後回しにし、塗りの内側に置ける候補を優先する。
-    // ------------------
     const regionShapesForBadge = filledByRegion.get(region) ?? [];
     const insideFilled = (bx: number, by: number): boolean => {
-      // ------------------
-      // 画面座標を経緯度へ戻して塗り内包を判定する。
-      // ------------------
+      // 🗺️ 画面座標を経緯度へ戻して塗り内包を判定する。
       const cosLat = Math.cos((view.centerLat * Math.PI) / 180);
       const lon =
         view.centerLon + (bx - view.x - view.w / 2) / (view.scale * cosLat);
@@ -605,9 +549,7 @@ export function renderQuakeDistributionSvg(
     );
   }
 
-  // ------------------
-  // 震源×マーカー＋ラベル（白縁で塗りの上でも判別できる形）。
-  // ------------------
+  // 🌋 震源×マーカー＋ラベル（白縁で塗りの上でも判別できる形）。
   const cross = (half: number, width: number, color: string) =>
     `<g stroke="${color}" stroke-width="${width}" stroke-linecap="round">` +
     `<line x1="${(mx - half).toFixed(1)}" y1="${(my - half).toFixed(1)}" ` +
@@ -621,9 +563,7 @@ export function renderQuakeDistributionSvg(
       'height="26" rx="4" fill="#1a1a1a" fill-opacity="0.85"/>',
     `<text x="${mx.toFixed(1)}" y="${(my + 36).toFixed(1)}" font-size="17" ` +
       'font-weight="bold" text-anchor="middle" fill="#ffffff">震源</text>',
-    // ------------------
-    // 塗りの意味の明記（区域内全地点の震度ではない）。
-    // ------------------
+    // 🌋 塗りの意味の明記（区域内全地点の震度ではない）。
     `<rect x="10" y="${mapH - 38}" width="330" height="28" rx="5" ` +
       'fill="#10151c" fill-opacity="0.78"/>',
     `<text x="20" y="${mapH - 18}" font-size="15" font-weight="bold" fill="#e8eef4">` +
@@ -631,9 +571,7 @@ export function renderQuakeDistributionSvg(
     '</g>',
   );
 
-  // ------------------
-  // 左上タイトル帯（発表時刻は出典更新時刻、無ければ検知時刻）。
-  // ------------------
+  // 🕐 左上タイトル帯（発表時刻は出典更新時刻、無ければ検知時刻）。
   const announced =
     jstParts(
       typeof event.metadata?.sourceUpdatedAt === 'string'
@@ -650,10 +588,8 @@ export function renderQuakeDistributionSvg(
       : '',
   );
 
-  // ------------------
-  // 終了注記：掲載終了・解除済みの分布図を現在の警報と誤読
+  // 🌦️ 終了注記：掲載終了・解除済みの分布図を現在の警報と誤読
   // させない。タイトル帯の下に明示する。
-  // ------------------
   if (event.status === 'resolved' || event.status === 'expired') {
     parts.push(
       '<rect x="10" y="100" width="612" height="40" rx="8" fill="#14532d" fill-opacity="0.92"/>',
@@ -662,9 +598,7 @@ export function renderQuakeDistributionSvg(
     );
   }
 
-  // ------------------
-  // 下部：震度別観測地点数バー。
-  // ------------------
+  // 🌋 下部：震度別観測地点数バー。
   const areaOnly = points.every(p => p.isArea);
   const barY = mapH;
   const barH = 82;
@@ -693,9 +627,7 @@ export function renderQuakeDistributionSvg(
     );
   });
 
-  // ------------------
-  // 右パネル。
-  // ------------------
+  // 💡 右パネル。
   const panelX = mapW;
   const panelW = 1200 - mapW;
   parts.push(
@@ -762,10 +694,8 @@ export function renderQuakeDistributionSvg(
     );
   }
 
-  // ------------------
-  // 右下：概観図。日本列島だけでは横長の枠に収まらず小さくなる
+  // 🌋 右下：概観図。日本列島だけでは横長の枠に収まらず小さくなる
   // ため、東アジア範囲を描いて表示範囲の赤枠と震源を大きく示す。
-  // ------------------
   const ovX = panelX + 16;
   const ovY = 675 - 168;
   const ovW = panelW - 32;
@@ -787,10 +717,8 @@ export function renderQuakeDistributionSvg(
     '<g clip-path="url(#atlas-quake-overview-clip)">',
   );
   parts.push(overviewLandPaths(ovView));
-  // ------------------
-  // 八重山・カムチャツカ・南鳥島付近の震源は概観図の範囲外に
+  // 🌋 八重山・カムチャツカ・南鳥島付近の震源は概観図の範囲外に
   // なる。マーカーと赤枠を端へクランプして方向だけでも示す。
-  // ------------------
   const clampOvX = (v: number) => Math.min(ovX + ovW - 4, Math.max(ovX + 4, v));
   const clampOvY = (v: number) => Math.min(ovY + ovH - 4, Math.max(ovY + 4, v));
   const [rawOvMx, rawOvMy] = project(ovView, lon, lat);
@@ -819,9 +747,7 @@ export function renderQuakeDistributionSvg(
     '</g>',
   );
 
-  // ------------------
-  // フッター：帰属＋免責。
-  // ------------------
+  // 📄 フッター：帰属＋免責。
   const attribution =
     cleanText(opts.attribution, 120) ||
     (cleanText(opts.sourceName, 60)
@@ -844,10 +770,8 @@ export function renderQuakeDistributionSvg(
   ]
     .filter(Boolean)
     .join('｜');
-  // ------------------
-  // 全角換算の概算幅でフッターの文字サイズを決める。帰属が長い
+  // 📄 全角換算の概算幅でフッターの文字サイズを決める。帰属が長い
   // 場合はキャンバスからはみ出すより小さくする（下限10px）。
-  // ------------------
   const footerUnits = [...footer].reduce(
     // eslint-disable-next-line no-control-regex -- ASCII範囲の判定が目的
     (sum, ch) => sum + (/[\x00-\x7f]/.test(ch) ? 0.55 : 1),
@@ -859,9 +783,7 @@ export function renderQuakeDistributionSvg(
   );
   parts.push(
     `<rect x="0" y="642" width="${mapW}" height="33" fill="#10151c"/>`,
-    // ------------------
-    // フッターは字形を歪めるtextLengthを使わず、幅に合わせて字送りだけ調整する。
-    // ------------------
+    // 💡 フッターは字形を歪めるtextLengthを使わず、幅に合わせて字送りだけ調整する。
     `<text x="${mapW / 2}" y="664" font-size="${footerFont}" text-anchor="middle" ` +
       `fill="#c8d4e0">${escapeXml(footer)}</text>`,
     '</g></svg>',

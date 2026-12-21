@@ -6,9 +6,7 @@ import {
 import type {FlashQaCase} from './flash-qa-cases.ts';
 
 /**
- * ------------------
- * QAケース行列の公開API（実体はflash-qa-cases.ts）。
- * ------------------
+ * 🧪 QAケース行列の公開API（実体はflash-qa-cases.ts）。
  */
 export {
   FLASH_QA_VARIANTS,
@@ -18,8 +16,7 @@ export {
 } from './flash-qa-cases.ts';
 
 /**
- * ------------------------------------------------------------------
- * 速報画像QAハーネス：描画されたSVG/PNGに対する自動チェック。
+ * 🧪 速報画像QAハーネス：描画されたSVG/PNGに対する自動チェック。
  * ケースマトリクスは flash-qa-cases.ts。scripts/flash-qa.ts が
  * レビュー可能なサンプル集合の生成に、flash-qa.test.ts がCI
  * ゲートとして使う（SVGチェックのみ。PNGラスタライズは重いため
@@ -31,7 +28,6 @@ export {
  * 読めないフォントサイズ、低コントラスト、切り捨て、
  * マークアップ/制御文字の漏出、NaN様プレースホルダー値、
  * サイズと生成時間の予算。
- * ------------------------------------------------------------------
  */
 
 export interface FlashQaIssue {
@@ -41,15 +37,11 @@ export interface FlashQaIssue {
 }
 
 /**
- * ------------------
- * checkFlashSvgの任意指定。生成時間と期待寸法を渡すとその検査も行う。
- * ------------------
+ * 🕐 checkFlashSvgの任意指定。生成時間と期待寸法を渡すとその検査も行う。
  */
 export interface FlashQaCheckOptions {
   /**
-   * ------------------
-   * 測定したSVG生成時間（利用可能な場合）。
-   * ------------------
+   * 🖼️ 測定したSVG生成時間（利用可能な場合）。
    */
   durationMs?: number;
   width?: number;
@@ -57,9 +49,7 @@ export interface FlashQaCheckOptions {
 }
 
 /**
- * ------------------
- * 速報画像QAの容量・最小フォント・生成時間の警告/エラーしきい値。
- * ------------------
+ * ⚠️ 速報画像QAの容量・最小フォント・生成時間の警告/エラーしきい値。
  */
 export const FLASH_QA_LIMITS = {
   svgBytesWarn: 256 * 1024,
@@ -74,9 +64,7 @@ export const FLASH_QA_LIMITS = {
 } as const;
 
 /**
- * ------------------
- * em単位の送り幅推定（image.tsを踏襲、やや広め）。
- * ------------------
+ * 💡 em単位の送り幅推定（image.tsを踏襲、やや広め）。
  */
 function charEm(ch: string): number {
   const cp = ch.codePointAt(0) ?? 0;
@@ -105,9 +93,7 @@ function charEm(ch: string): number {
 }
 
 /**
- * ------------------
- * フォントサイズに対する推定テキスト幅（px）。はみ出し検査用にやや広め。
- * ------------------
+ * 💡 フォントサイズに対する推定テキスト幅（px）。はみ出し検査用にやや広め。
  */
 export function estimateTextWidth(text: string, fontPx: number): number {
   let em = 0;
@@ -116,9 +102,7 @@ export function estimateTextWidth(text: string, fontPx: number): number {
 }
 
 /**
- * ------------------
- * parseSvgが取り出したtext要素1件と推定境界ボックス。
- * ------------------
+ * 💡 parseSvgが取り出したtext要素1件と推定境界ボックス。
  */
 export interface SvgText {
   text: string;
@@ -129,15 +113,11 @@ export interface SvgText {
   fill: string | null;
   bold: boolean;
   /**
-   * ------------------
-   * 推定境界ボックス。
-   * ------------------
+   * 💡 推定境界ボックス。
    */
   box: {x: number; y: number; w: number; h: number};
   /**
-   * ------------------
-   * 文書順インデックス、背景推論用。
-   * ------------------
+   * 💡 文書順インデックス、背景推論用。
    */
   index: number;
 }
@@ -167,18 +147,14 @@ function attr(attrs: string, name: string): string | null {
 }
 
 /**
- * ------------------
- * <text> と <rect> 要素を文書順に解析する。
- * ------------------
+ * 🔄 <text> と <rect> 要素を文書順に解析する。
  */
 export function parseSvg(svg: string): {texts: SvgText[]; rects: SvgRect[]} {
   const texts: SvgText[] = [];
   const rects: SvgRect[] = [];
   let index = 0;
-  // ------------------
-  // 囲む <g> 要素から継承した提示属性
+  // ⚙️ 囲む <g> 要素から継承した提示属性
   // （例：スケールバーはグループにfont-size/fillを設定する）。
-  // ------------------
   const groupStack: {fontPx: number | null; fill: string | null}[] = [];
   for (const m of svg.matchAll(
     /<(text|rect|g)\b([^>]*)>(?:((?:[^<]|<tspan\b[^>]*>[^<]*<\/tspan>)*)<\/text>)?|<\/g>/g,
@@ -212,9 +188,7 @@ export function parseSvg(svg: string): {texts: SvgText[]; rects: SvgRect[]} {
       });
       continue;
     }
-    // ------------------
-    // tspan のタグを落として本文だけを取る（分布図のラベル）。
-    // ------------------
+    // 💡 tspan のタグを落として本文だけを取る（分布図のラベル）。
     const text = unescapeXml((m[3] ?? '').replace(/<[^>]*>/g, ''));
     const x = Number(attr(attrs, 'x') ?? 0);
     const y = Number(attr(attrs, 'y') ?? 0);
@@ -239,9 +213,7 @@ export function parseSvg(svg: string): {texts: SvgText[]; rects: SvgRect[]} {
 }
 
 /**
- * ------------------
- * #rrggbb色のWCAG相対輝度。
- * ------------------
+ * 💡 #rrggbb色のWCAG相対輝度。
  */
 export function relativeLuminance(hex: string): number {
   const channel = (i: number) => {
@@ -252,9 +224,7 @@ export function relativeLuminance(hex: string): number {
 }
 
 /**
- * ------------------
- * 2つの#rrggbb色のWCAGコントラスト比（1..21）。
- * ------------------
+ * 💡 2つの#rrggbb色のWCAGコントラスト比（1..21）。
  */
 export function contrastRatio(a: string, b: string): number {
   const [hi, lo] = [relativeLuminance(a), relativeLuminance(b)].sort(
@@ -275,13 +245,11 @@ function blend(fg: string, bg: string, alpha: number): string {
 }
 
 /**
- * -----------------------------------------------------------------
- * テキスト背後の背景色：文書順でその前にあり、テキスト中心を
+ * 🗺️ テキスト背後の背景色：文書順でその前にあり、テキスト中心を
  * 含む最後の不透明rect（半透明rectはカード背景上に合成）。
  * 地図の陸/海パスはrectではないため、地図ラベルは海rectに対して
  * チェックされる — 暗いラベル文字にとって2つの地図面のうち
  * 暗い方である。
- * -----------------------------------------------------------------
  */
 function backgroundOf(text: SvgText, rects: SvgRect[]): string {
   const cx = text.box.x + text.box.w / 2;
@@ -306,9 +274,7 @@ function backgroundOf(text: SvgText, rects: SvgRect[]): string {
 }
 
 /**
- * ------------------
- * 描画されたSVGカード1枚に対する自動チェック。
- * ------------------
+ * 🖼️ 描画されたSVGカード1枚に対する自動チェック。
  */
 export function checkFlashSvg(
   svg: string,
@@ -341,14 +307,10 @@ export function checkFlashSvg(
   if (/&(?!(amp|lt|gt|quot|apos);)/.test(svg)) {
     error('markup', 'unescaped & in SVG');
   }
-  // ------------------
-  // 制御文字（要素間のタブ/改行を除く）、DEL/C1、双方向上書き、
+  // 💡 制御文字（要素間のタブ/改行を除く）、DEL/C1、双方向上書き、
   // 孤立サロゲートが出力に到達してはならない。
-  // ------------------
   if (
-    // ------------------
-    // 制御文字の検出・除去自体が目的のため許容する
-    // ------------------
+    // 💡 制御文字の検出・除去自体が目的のため許容する
     // eslint-disable-next-line no-control-regex
     /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]/.test(
       svg,
@@ -435,10 +397,8 @@ export function checkFlashSvg(
       `largest font ${maxFont}px < 40px; headline/metric may not read at thumbnail size`,
     );
   }
-  // ------------------
-  // 文字同士の重なりヒューリスティック：推定ボックスの有意な交差。
+  // 🖥️ 文字同士の重なりヒューリスティック：推定ボックスの有意な交差。
   // 設計されたレイアウトはラベルを衝突なしに保つ。
-  // ------------------
   for (let i = 0; i < texts.length; i++) {
     for (let j = i + 1; j < texts.length; j++) {
       const a = texts[i]!.box;
@@ -464,9 +424,7 @@ export function checkFlashSvg(
 }
 
 /**
- * ------------------
- * PNGのIHDRから読んだ寸法とバイト数。
- * ------------------
+ * 🖼️ PNGのIHDRから読んだ寸法とバイト数。
  */
 export interface PngInfo {
   width: number;
@@ -475,9 +433,7 @@ export interface PngInfo {
 }
 
 /**
- * ------------------
- * PNGシグネチャ + IHDRを解析。PNGでなければnull。
- * ------------------
+ * 🖼️ PNGシグネチャ + IHDRを解析。PNGでなければnull。
  */
 export function pngInfo(png: Uint8Array): PngInfo | null {
   const magic = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
@@ -491,10 +447,8 @@ export function pngInfo(png: Uint8Array): PngInfo | null {
 }
 
 /**
- * ----------------------------------------------------------------
- * SVG/PNG整合性を含むPNGチェック：寸法はカードのアスペクト比で
+ * 🖼️ SVG/PNG整合性を含むPNGチェック：寸法はカードのアスペクト比で
  * 要求されたラスタ幅と一致しなければならない。
- * ----------------------------------------------------------------
  */
 export function checkFlashPng(
   png: Uint8Array,
@@ -522,9 +476,7 @@ export function checkFlashPng(
         `${expectedWidth}x${expectedHeight} (SVG ${EVENT_CARD_WIDTH}x${EVENT_CARD_HEIGHT})`,
     });
   }
-  // ------------------
-  // IENDチャンク型がファイル末尾近くに存在しなければならない。
-  // ------------------
+  // 📁 IENDチャンク型がファイル末尾近くに存在しなければならない。
   const tail = new TextDecoder('latin1').decode(png.subarray(-32));
   if (!tail.includes('IEND')) {
     issues.push({
@@ -567,8 +519,7 @@ export function checkFlashPng(
 let cachesWarmed = false;
 
 /**
- * ------------------------------------------------------------------
- * 静的地理データの初回構築（市区町村ポリゴンの復号・索引、
+ * 🖼️ 静的地理データの初回構築（市区町村ポリゴンの復号・索引、
  * 都道府県境の導出、概観図パス）を計測の外で済ませる。
  *
  * これはプロセス起動時に一度だけ払うコストであり、1枚のカード
@@ -576,14 +527,11 @@ let cachesWarmed = false;
  * 全額が乗り、低速環境では生成時間予算250msを超えて
  * フレークしていた。予算自体は変えず、定常状態の生成時間を
  * 測るようにする（本番でも2枚目以降がこの状態である）。
- * ------------------------------------------------------------------
  */
 export function warmFlashImageCaches(): void {
   if (cachesWarmed) return;
   cachesWarmed = true;
-  // ------------------
-  // 通常カード（国内地図）と分布図の両経路を温める。
-  // ------------------
+  // 🗺️ 通常カード（国内地図）と分布図の両経路を温める。
   renderEventCardSvg({
     kind: 'quake',
     title: '地震',
@@ -612,9 +560,7 @@ export function warmFlashImageCaches(): void {
 }
 
 /**
- * ------------------
- * 1ケースを描画+チェックする（SVGのみ）。
- * ------------------
+ * 🖼️ 1ケースを描画+チェックする（SVGのみ）。
  */
 export function runFlashQaCase(qaCase: FlashQaCase): {
   svg: string;
@@ -626,11 +572,9 @@ export function runFlashQaCase(qaCase: FlashQaCase): {
   const svg = renderEventCardSvg(qaCase.event, qaCase.options);
   const durationMs = performance.now() - started;
   const issues = checkFlashSvg(svg, {durationMs});
-  // ------------------
-  // 状態の意味検査：同じイベントを復旧・解除済みとして描いたとき、
+  // 🚨 状態の意味検査：同じイベントを復旧・解除済みとして描いたとき、
   // 継続中の表現（発表中・停電しています・避難してください等）が
   // 残っていたらエラー。幾何検査だけでは状態と内容の矛盾を見逃す。
-  // ------------------
   if (qaCase.variant === 'normal') {
     const closedSvg = renderEventCardSvg(
       {...qaCase.event, status: 'resolved'},

@@ -1,14 +1,12 @@
 #!/usr/bin/env node
 /**
- * ------------------------------------------------------------------
- * 震度分布図QA生成：全188細分区域の塗り確認シートと地域サンプル。
+ * 🧪 震度分布図QA生成：全188細分区域の塗り確認シートと地域サンプル。
  *
  * 使い方: node scripts/quake-map-qa.ts [出力先ディレクトリ]
  * 既定の出力先は ./quake-map-qa-out。
  * 各区域を単独で赤く塗ったセルを区域名付きで並べ、塗り漏れ・
  * はみ出し・飛び地の不自然さを目視で全域確認できるようにする。
  * あわせて全国を区域ごとに色分けしたシートも出す（白抜け確認用）。
- * ------------------------------------------------------------------
  */
 import {mkdirSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
@@ -37,9 +35,7 @@ const shapes = JP_MUNICIPALITIES.map((m, i) => {
   const rings = decodeRings(m.rings);
   const pts = rings.flat();
   /*
-   * ------------------
-   * 空リングでInfinity bboxを作らない
-   * ------------------
+   * 💡 空リングでInfinity bboxを作らない
    */
   const bbox: [number, number, number, number] = pts.length
     ? [
@@ -52,9 +48,7 @@ const shapes = JP_MUNICIPALITIES.map((m, i) => {
   return {...m, region: assignments[i]!.region, rings, bbox};
 });
 
-// ------------------
-// 経緯度→セル内座標（緯度で経度を圧縮する簡易投影）。
-// ------------------
+// 🗺️ 経緯度→セル内座標（緯度で経度を圧縮する簡易投影）。
 function escapeXml(text: string): string {
   return text
     .replace(/&/g, '&amp;')
@@ -65,9 +59,7 @@ function escapeXml(text: string): string {
 
 function cellSvg(region: string, w: number, h: number): string {
   const target = shapes.filter(s => s.region === region);
-  // ------------------
-  // 飛び地（小笠原等）で全体が潰れないよう外れ値を除いた範囲を使う。
-  // ------------------
+  // 💡 飛び地（小笠原等）で全体が潰れないよう外れ値を除いた範囲を使う。
   const boxes = target
     .map(s => s.bbox)
     .sort(
@@ -145,9 +137,7 @@ async function writePng(name: string, svg: string, width: number) {
   console.log(name);
 }
 
-// ------------------
-// 全188区域シート（24区域×8枚）。
-// ------------------
+// 💡 全188区域シート（24区域×8枚）。
 const perSheet = 24,
   cols = 6,
   cellW = 400,
@@ -174,15 +164,11 @@ for (let start = 0; start < JP_INTENSITY_REGIONS.length; start += perSheet) {
   );
 }
 
-// ------------------
-// 全国色分けシート（白抜け・未割り当ての目視確認）。
-// ------------------
+// ✅ 全国色分けシート（白抜け・未割り当ての目視確認）。
 {
   const w = 1600,
     h = 1400;
-  // ------------------
-  // 北海道東方・択捉側まで含む全国範囲（カードのJP_BOXと揃える）。
-  // ------------------
+  // 🖼️ 北海道東方・択捉側まで含む全国範囲（カードのJP_BOXと揃える）。
   const minLon = 122.5,
     maxLon = 150.5,
     minLat = 23.5,
@@ -223,9 +209,7 @@ for (let start = 0; start < JP_INTENSITY_REGIONS.length; start += perSheet) {
   await writePng('regions-national', svg, w);
 }
 
-// ------------------
-// 地域サンプル（区域発表のみの合成イベント）。
-// ------------------
+// 💡 地域サンプル（区域発表のみの合成イベント）。
 const samples: [string, string, number, number, [string, string][]][] = [
   [
     'dummy-gunma',

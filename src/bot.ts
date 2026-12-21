@@ -17,9 +17,7 @@ import {kindLabel, SEVERITY_COLOR_NUM} from './labels.ts';
 import {capCodePoints, jstText} from './text.ts';
 
 /**
- * ------------------
- * Embed構築の公開API（実体はembed.ts。bot経由の既存import向け）。
- * ------------------
+ * 💬 Embed構築の公開API（実体はembed.ts。bot経由の既存import向け）。
  */
 export {
   buildAlertEmbed,
@@ -35,8 +33,7 @@ export {
 } from './embed.ts';
 
 /**
- * -----------------------------------------------------------------
- * Discord bot、純粋ロジック層のみ（ゲートウェイ接続なし）。
+ * 🔐 Discord bot、純粋ロジック層のみ（ゲートウェイ接続なし）。
  *
  * bot の役割は2つある：
  *  1. 警報投稿：イベント種別を購読する全チャンネルへembedを投稿する。
@@ -59,13 +56,10 @@ export {
  * トークン設定、コマンド登録、購読の永続化）は統合者に委ねる。
  * botトークンで明示的に有効化されない限りbotは無効のまま。
  * ここにあるものはどこにも接続しない。
- * -----------------------------------------------------------------
  */
 
 /**
- * ------------------
- * 解析済みスラッシュコマンド。購読系の種別は未検証の文字列で持つ。
- * ------------------
+ * 📡 解析済みスラッシュコマンド。購読系の種別は未検証の文字列で持つ。
  */
 export type BotCommand =
   | {name: 'status'}
@@ -75,26 +69,20 @@ export type BotCommand =
   | {name: 'subscriptions'};
 
 /**
- * ------------------
- * interactionから取り出した実行者・チャンネル・権限の文脈。
- * ------------------
+ * 🔐 interactionから取り出した実行者・チャンネル・権限の文脈。
  */
 export interface BotCommandContext {
   guildId: string | null;
   channelId: string;
   userId: string;
   /**
-   * ------------------
-   * Discord管理者または「チャンネル管理」権限。
-   * ------------------
+   * 🔐 Discord管理者または「チャンネル管理」権限。
    */
   canManageChannels: boolean;
 }
 
 /**
- * ------------------
- * コマンド応答。本文かEmbedのどちらかを持ち、ephemeralは本人だけに見せるか。
- * ------------------
+ * 💬 コマンド応答。本文かEmbedのどちらかを持ち、ephemeralは本人だけに見せるか。
  */
 export interface BotResponse {
   content?: string;
@@ -103,27 +91,21 @@ export interface BotResponse {
 }
 
 /**
- * ------------------
- * コマンドが必要とするデータ。統合者がStore + カタログを適応させる。
- * ------------------
+ * 💡 コマンドが必要とするデータ。統合者がStore + カタログを適応させる。
  */
 export interface BotDataSource {
   listEvents(filter: {kind?: string; limit?: number}): AtlasEvent[];
   /**
-   * ------------------
-   * カタログ出典ごとに1行（idごとに Store.getSourceState）。
-   * ------------------
+   * 📄 カタログ出典ごとに1行（idごとに Store.getSourceState）。
    */
   sourceStates(): {sourceId: string; health: SourceHealth}[];
   describeSource: DescribeSource;
 }
 
 /**
- * ----------------------------------------------------------------
- * チャンネルごとの種別購読。永続化は統合者の仕事
+ * 🧪 チャンネルごとの種別購読。永続化は統合者の仕事
  * （discord_subscriptionsテーブル）。以下のインメモリ実装は
  * テストと単一プロセス試行専用で、再起動で状態を失う。
- * ----------------------------------------------------------------
  */
 export interface SubscriptionStore {
   list(guildId: string | null, channelId: string): Kind[];
@@ -135,26 +117,20 @@ export interface SubscriptionStore {
   ): {created: boolean};
   unsubscribe(guildId: string | null, channelId: string, kind: Kind): boolean;
   /**
-   * ------------------
-   * 種別を購読するチャンネル（警報ファンアウト用）。
-   * ------------------
+   * 🌦️ 種別を購読するチャンネル（警報ファンアウト用）。
    */
   channelsFor(kind: Kind): {guildId: string | null; channelId: string}[];
 }
 
 /**
- * ------------------
- * 購読のインメモリ実装。再起動で消えるためテスト・試行専用。
- * ------------------
+ * 🧪 購読のインメモリ実装。再起動で消えるためテスト・試行専用。
  */
 export class InMemorySubscriptionStore implements SubscriptionStore {
   private readonly rows = new Map<string, Set<Kind>>();
 
   private key(guildId: string | null, channelId: string): string {
-    // ------------------
-    // 区切りは空白ではなくNUL：IDに空白が混ざっても
+    // 💡 区切りは空白ではなくNUL：IDに空白が混ざっても
     // guild/channel の境界が曖昧にならない。
-    // ------------------
     return `${guildId ?? ''}\u0000${channelId}`;
   }
 
@@ -180,9 +156,7 @@ export class InMemorySubscriptionStore implements SubscriptionStore {
     const set = this.rows.get(key);
     if (!set) return false;
     const removed = set.delete(kind);
-    // ------------------
-    // 空になった行を残さない（チャンネル数だけ溜まる）。
-    // ------------------
+    // 💡 空になった行を残さない（チャンネル数だけ溜まる）。
     if (set.size === 0) this.rows.delete(key);
     return removed;
   }
@@ -202,12 +176,10 @@ export class InMemorySubscriptionStore implements SubscriptionStore {
 }
 
 /**
- * ----------------------------------------------------------------
- * Discord API向けスラッシュコマンド登録ペイロード
+ * 💬 Discord API向けスラッシュコマンド登録ペイロード
  * （PUT /applications/{id}/commands）。`kind` は自由文字列のまま：
  * Discordの選択肢は最大25件で種別は34件あるため、検証は
  * サーバー側で行う。handleBotCommandも同様にする。
- * ----------------------------------------------------------------
  */
 export const BOT_COMMAND_DEFINITION = {
   name: 'atlas',
@@ -262,12 +234,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * ------------------------------------------------------------------
- * Discordアプリケーションコマンドのinteractionペイロード
+ * 💬 Discordアプリケーションコマンドのinteractionペイロード
  * （{ data: { name: "atlas", options: [{ name, options: [...] }] } }）を
  * BotCommandへ解析する。それ以外にはエラー文字列を返す。
  * 不正な入力でも決して投げない（null要素・型違いを含む）。
- * ------------------------------------------------------------------
  */
 export function parseBotCommand(
   payload: unknown,
@@ -285,10 +255,8 @@ export function parseBotCommand(
     ? sub.options.filter(isRecord)
     : [];
   const kindOption = subOptions.find(o => o.name === 'kind');
-  // ------------------
-  // 種別名は短い識別子のはず。長大な文字列は応答への反響で
+  // 💬 種別名は短い識別子のはず。長大な文字列は応答への反響で
   // Discordの2000文字制限を超えるため、ここで頭打ちにする。
-  // ------------------
   const kindRaw =
     typeof kindOption?.value === 'string'
       ? capCodePoints(kindOption.value.trim(), 64)
@@ -323,9 +291,7 @@ export function parseBotCommand(
 }
 
 /**
- * ------------------
- * interactionペイロードからの文脈（メンバー権限ビットフィールド）。
- * ------------------
+ * 🔐 interactionペイロードからの文脈（メンバー権限ビットフィールド）。
  */
 export function botContextFromInteraction(payload: unknown): BotCommandContext {
   const p = isRecord(payload) ? payload : {};
@@ -334,11 +300,9 @@ export function botContextFromInteraction(payload: unknown): BotCommandContext {
   const user = isRecord(p.user) ? p.user : {};
   const idOf = (value: unknown): string =>
     typeof value === 'string' && value.length <= 32 ? value : '';
-  // ------------------
-  // ADMINISTRATOR（0x8）またはMANAGE_CHANNELS（0x10）。
+  // 🔐 ADMINISTRATOR（0x8）またはMANAGE_CHANNELS（0x10）。
   // 権限は符号なし十進文字列のはずで、"-1" のような値は
   // BigIntでは全ビットが立って管理者扱いになるため弾く。
-  // ------------------
   let canManage = false;
   const permissions = member.permissions;
   if (typeof permissions === 'string' && /^\d{1,20}$/.test(permissions)) {
@@ -357,11 +321,9 @@ const PERMISSION_DENIED =
   '購読の変更には Discord の「チャンネルの管理」権限が必要です。';
 
 /**
- * ------------------------------------------------------------------
- * ユーザー入力を応答文へ反響する際の整形：バッククォートで
+ * ⚠️ ユーザー入力を応答文へ反響する際の整形：バッククォートで
  * コードスパンが壊れたり、メンション文字列が残ったりしないよう、
  * 制御文字と記号を落として短くする。
- * ------------------------------------------------------------------
  */
 function echoKind(kind: string): string {
   return (
@@ -384,9 +346,7 @@ function statusEmbed(data: BotDataSource): DiscordEmbed {
     'not-implemented': 0,
   };
   for (const s of states) {
-    // ------------------
-    // 不正な health 値で NaN や未知キーを作らない。
-    // ------------------
+    // 💡 不正な health 値で NaN や未知キーを作らない。
     if (Object.hasOwn(counts, s.health)) counts[s.health]++;
     else counts.unknown++;
   }
@@ -446,9 +406,7 @@ function eventsEmbed(events: AtlasEvent[]): DiscordEmbed {
 }
 
 /**
- * ------------------
- * handleBotCommandへ注入するデータ取得と購読ストア。
- * ------------------
+ * 💬 handleBotCommandへ注入するデータ取得と購読ストア。
  */
 export interface BotDeps {
   data: BotDataSource;
@@ -456,9 +414,7 @@ export interface BotDeps {
 }
 
 /**
- * ------------------
- * 解析済みコマンドを1件実行する。注入された依存に対して純粋。
- * ------------------
+ * 🔄 解析済みコマンドを1件実行する。注入された依存に対して純粋。
  */
 export function handleBotCommand(
   command: BotCommand,
@@ -548,9 +504,7 @@ export function handleBotCommand(
       };
     }
     default:
-      // ------------------
-      // 型上到達しない。未知コマンドは本人だけに知らせる。
-      // ------------------
+      // 🧩 型上到達しない。未知コマンドは本人だけに知らせる。
       return {content: '不明なコマンドです。', ephemeral: true};
   }
 }

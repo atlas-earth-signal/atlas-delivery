@@ -25,16 +25,12 @@ import {kindLabel, severityColorNumOf, transitionPrefixOf} from './labels.ts';
 import {capCodePoints, jstText} from './text.ts';
 
 /**
- * ------------------------------------------------------------------
- * Discord Embed の構築と制限強制。bot チャンネル投稿と Discord
+ * 💬 Discord Embed の構築と制限強制。bot チャンネル投稿と Discord
  * webhook の両方で使う。コマンド処理（bot.ts）から分離。
- * ------------------------------------------------------------------
  */
 
 /**
- * ------------------
- * 出典表示名・帰属の参照（取り込みカタログから）。
- * ------------------
+ * 📄 出典表示名・帰属の参照（取り込みカタログから）。
  */
 export type DescribeSource = (sourceId: string) => {
   displayName: string;
@@ -42,9 +38,7 @@ export type DescribeSource = (sourceId: string) => {
 };
 
 /**
- * ------------------
- * Discord Embedのフィールド1件分。inlineは横並び表示の可否。
- * ------------------
+ * 💬 Discord Embedのフィールド1件分。inlineは横並び表示の可否。
  */
 export interface DiscordEmbedField {
   name: string;
@@ -53,9 +47,7 @@ export interface DiscordEmbedField {
 }
 
 /**
- * ------------------
- * 送信するDiscord Embed。制限の強制はenforceEmbedLimitsが担う。
- * ------------------
+ * 💬 送信するDiscord Embed。制限の強制はenforceEmbedLimitsが担う。
  */
 export interface DiscordEmbed {
   title: string;
@@ -67,22 +59,18 @@ export interface DiscordEmbed {
   timestamp?: string;
   footer?: {text: string};
   /**
-   * ------------------
-   * 添付画像の大表示（attachment://ファイル名）。
-   * ------------------
+   * 🖼️ 添付画像の大表示（attachment://ファイル名）。
    */
   image?: {url: string};
   thumbnail?: {url: string};
 }
 
 /**
- * ------------------------------------------------------------------
- * Discord embed制限（公式ドキュメント）: タイトル256、説明4096、
+ * 💬 Discord embed制限（公式ドキュメント）: タイトル256、説明4096、
  * フィールド名256・値1024・最大25件、フッター2048、合計6000。
  * 切り詰めは文・区切り境界を優先し、サロゲートペアを割らない。
  * 長さは文字列の .length（UTF-16単位）で数える：制限判定側
  * （enforceEmbedLimits / checkEmbed）と同じ物差しにするため。
- * ------------------------------------------------------------------
  */
 export const DISCORD_EMBED_LIMITS = {
   title: 256,
@@ -95,18 +83,14 @@ export const DISCORD_EMBED_LIMITS = {
 } as const;
 
 /**
- * ------------------
- * 境界を優先して切り詰め、切れた場合は「…」を付ける。
- * ------------------
+ * 💡 境界を優先して切り詰め、切れた場合は「…」を付ける。
  */
 export function truncateEmbedText(text: string, max: number): string {
   if (!Number.isFinite(max) || max <= 0) return '';
   max = Math.floor(max);
   if (text.length <= max) return text;
   if (max === 1) return '…';
-  // ------------------
-  // 上限内に収まるコードポイント列を取る（ペアを割らない）。
-  // ------------------
+  // 💡 上限内に収まるコードポイント列を取る（ペアを割らない）。
   let head = '';
   for (const ch of text) {
     if (head.length + ch.length > max - 1) break;
@@ -123,19 +107,15 @@ export function truncateEmbedText(text: string, max: number): string {
 }
 
 /**
- * ------------------------------------------------------------------
- * embedへ載せる前の本文整形。内部文字列（key=value形式の文）と
+ * 📡 embedへ載せる前の本文整形。内部文字列（key=value形式の文）と
  * 制御文字・双方向制御を落とし、@everyone等のメンション文字列を
  * 無効化する（送信側でもallowed_mentionsで二重に防ぐ）。
- * ------------------------------------------------------------------
  */
 export function cleanEmbedText(text: string | null | undefined): string {
   if (!text) return '';
   return capCodePoints(text, 20000)
     .replace(
-      // ------------------
-      // 制御文字の検出・除去自体が目的のため許容する
-      // ------------------
+      // 💡 制御文字の検出・除去自体が目的のため許容する
       // eslint-disable-next-line no-control-regex
       /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069\uFFFE\uFFFF]/g,
       '',
@@ -153,12 +133,10 @@ export function cleanEmbedText(text: string | null | undefined): string {
 }
 
 /**
- * ------------------------------------------------------------------
- * Discord embed制限を全て強制する。入力は変更せず、新しい
+ * 💬 Discord embed制限を全て強制する。入力は変更せず、新しい
  * オブジェクトを返す（呼び出し側が同じembedを再利用しても安全）。
  * 色・URL・タイムスタンプの不正値もここで落とす：Discord API の
  * 400 で配信全体が失敗するより、欠けた要素で送る方がよい。
- * ------------------------------------------------------------------
  */
 export function enforceEmbedLimits(input: DiscordEmbed): DiscordEmbed {
   const embed: DiscordEmbed = {
@@ -209,9 +187,7 @@ export function enforceEmbedLimits(input: DiscordEmbed): DiscordEmbed {
       (s, f) => s + f.name.length + f.value.length,
       0,
     );
-  // ------------------
-  // 合計超過は説明→末尾フィールドの順に縮める。
-  // ------------------
+  // 💡 合計超過は説明→末尾フィールドの順に縮める。
   if (total() > DISCORD_EMBED_LIMITS.total && embed.description) {
     const excess = total() - DISCORD_EMBED_LIMITS.total;
     embed.description = truncateEmbedText(
@@ -239,17 +215,14 @@ function field(name: string, value: string, inline = true): DiscordEmbedField {
 }
 
 /**
- * ------------------
- * https のコンソールURLだけを通す（長さも制限）。
- * ------------------
+ * 🖥️ https のコンソールURLだけを通す（長さも制限）。
  */
 function httpsUrlOrNull(url: string | null | undefined): string | null {
   return url && url.length <= 2048 && /^https:\/\//.test(url) ? url : null;
 }
 
 /**
- * ------------------------------------------------------------------
- * 1イベントの警報embed。botチャンネル投稿とDiscord webhookの
+ * 🌋 1イベントの警報embed。botチャンネル投稿とDiscord webhookの
  * 両方で使う。構成は種別別embedとして統一する：タイトルは
  * 状態接頭辞＋見出し、色は地震では最大震度色・他は重要度色、
  * フィールドは読者が最初に見る数値（主指標・規模・深さ・津波・
@@ -257,7 +230,6 @@ function httpsUrlOrNull(url: string | null | undefined): string | null {
  * 重要度ラベル）は出さない。帰属と免責はフッター、速報/精査の
  * 状態もフッターに明示する。画像添付時はimageFilenameで
  * attachment://参照を張り、embed内に大画像として表示する。
- * ------------------------------------------------------------------
  */
 export function buildAlertEmbed(
   event: AtlasEvent,
@@ -384,9 +356,7 @@ export function buildAlertEmbed(
 }
 
 /**
- * ------------------
- * buildDigestEmbedへの入力。件数内訳・代表例・帰属を呼び出し側が揃える。
- * ------------------
+ * 💬 buildDigestEmbedへの入力。件数内訳・代表例・帰属を呼び出し側が揃える。
  */
 export interface DigestEmbedInput {
   title: string;
@@ -404,9 +374,7 @@ export interface DigestEmbedInput {
 }
 
 /**
- * ------------------
- * 集約ダイジェストのembed（webhook・bot共通）。
- * ------------------
+ * 💡 集約ダイジェストのembed（webhook・bot共通）。
  */
 export function buildDigestEmbed(input: DigestEmbedInput): DiscordEmbed {
   const count = (v: number) =>

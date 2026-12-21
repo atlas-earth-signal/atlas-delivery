@@ -1,13 +1,9 @@
 #!/usr/bin/env python3
-# ------------------------------------------------------------------
-# ------------------
-# Natural Earthから src/geo-data.ts の世界海岸線を再生成する。
+# 🔌 Natural Earthから src/geo-data.ts の世界海岸線を再生成する。
 # 都道府県形状は依存パッケージから再エクスポートする形を保ち、
 # この生成器では扱わない。Natural Earthはパブリックドメイン。
 # 入力は大きくコミットしないため、先に取得してそのディレクトリで
 # 実行する。出力先は $GEO_DATA_OUT、入力は $NE_ADMIN0 で上書き可。
-# ------------------
-# ------------------------------------------------------------------
 import os
 import sys
 import json, math
@@ -16,10 +12,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from geo_build_common import atomic_write, read_capped
 
 def dp(points, tol):
-    # ------------------------------------------------------------------
-    # 閉じたリングは同じ点で始まり終わるため距離判定が退化する。
+    # ✅ 閉じたリングは同じ点で始まり終わるため距離判定が退化する。
     # 最遠点で分割し、両方の鎖を単純化する。
-    # ------------------------------------------------------------------
     if len(points) > 3 and points[0] == points[-1]:
         ax, ay = points[0]
         far = max(range(1, len(points) - 1),
@@ -73,9 +67,7 @@ def process(geom, tol, min_diag, min_area):
     return out
 
 def encode(rings):
-    # ------------------
-    # リングごとに量子化（x1000）座標をデルタ符号化し、リングを';'でつなぐ
-    # ------------------
+    # 🗺️ リングごとに量子化（x1000）座標をデルタ符号化し、リングを';'でつなぐ
     parts=[]
     for r in rings:
         q=[(round(x*1000),round(y*1000)) for x,y in r]
@@ -85,9 +77,7 @@ def encode(rings):
         parts.append(",".join(vals))
     return ";".join(parts)
 
-# ------------------
-# 世界の国々（概観のみ）
-# ------------------
+# 💡 世界の国々（概観のみ）
 w=json.loads(read_capped(os.environ.get('NE_ADMIN0','ne_50m_admin_0_countries.geojson')))
 world=[]; wtotal=0
 for f in w['features']:
@@ -103,10 +93,10 @@ out_path = os.environ.get('GEO_DATA_OUT') or os.path.join(
     os.path.dirname(os.path.abspath(__file__)), '..',
     'src', 'geo-data.ts')
 chunks=[]
-chunks.append('/*\n * ------------------\n * 海岸線データ（Natural Earth）\n * ------------------\n */\n/**\n * ------------------------------------------------------------------\n * 速報画像の地図インセット用の世界海岸線データ。日本の都道府県\n * 形状は依存パッケージからここで再エクスポートする。\n *\n * 出典：Natural Earth（https://www.naturalearthdata.com）、パブリック\n * ドメイン。世界概観は ne_50m_admin_0_countries（南極大陸は\n * 省略）、Douglas-Peucker簡略化（tol 0.16 deg）、座標は\n * 0.001 degに量子化しデルタ符号化。再生成は\n * scripts/build-geo-data.py。概略の参照地理情報のみ。\n * ------------------------------------------------------------------\n */\nimport { decodeRings } from "@atlas-earth-signal/earth-signal-core";\nexport { JP_PREFECTURES, japanPrefectures, decodeRings } from "@atlas-earth-signal/earth-signal-core";\nexport type { PrefectureShape } from "@atlas-earth-signal/earth-signal-core";\n\n/**\n * ------------------\n * 世界の国境輪郭（概観インセット）、デルタ符号化リング。\n * ------------------\n */\n')
+chunks.append('/*\n * 💡 海岸線データ（Natural Earth）\n */\n/**\n * 🗺️ 速報画像の地図インセット用の世界海岸線データ。日本の都道府県\n * 形状は依存パッケージからここで再エクスポートする。\n *\n * 出典：Natural Earth（https://www.naturalearthdata.com）、パブリック\n * ドメイン。世界概観は ne_50m_admin_0_countries（南極大陸は\n * 省略）、Douglas-Peucker簡略化（tol 0.16 deg）、座標は\n * 0.001 degに量子化しデルタ符号化。再生成は\n * scripts/build-geo-data.py。概略の参照地理情報のみ。\n */\nimport { decodeRings } from "@atlas-earth-signal/earth-signal-core";\nexport { JP_PREFECTURES, japanPrefectures, decodeRings } from "@atlas-earth-signal/earth-signal-core";\nexport type { PrefectureShape } from "@atlas-earth-signal/earth-signal-core";\n\n/**\n * 💡 世界の国境輪郭（概観インセット）、デルタ符号化リング。\n */\n')
 chunks.append("export const WORLD_RINGS: string[] = [\n")
 for enc in world:
         chunks.append(f'  "{enc}",\n')
-chunks.append('];\n\n\nlet worldCache: [number, number][][] | null = null;\n\n/**\n * ------------------------------------------------------------------\n * 世界海岸線リング（復号結果を共有）。一覧自体は凍結し、\n * 呼び出し側の変更で以降の描画を汚染できないようにする。\n * リング・頂点は読み取り専用として扱う（凍結すると描画が遅くなる）。\n * ------------------------------------------------------------------\n */\nexport function worldRings(): [number, number][][] {\n  worldCache ??= Object.freeze(\n    WORLD_RINGS.flatMap((enc) => decodeRings(enc)),\n  ) as [number, number][][];\n  return worldCache;\n}\n\n/**\n * ------------------\n * インセットラベル用の日本の主要都市（公知の地理的事実）。\n * ------------------\n */\nexport const JP_CITIES: readonly { name: string; lon: number; lat: number }[] = Object.freeze([\n  { name: "札幌", lon: 141.35, lat: 43.06 }, { name: "旭川", lon: 142.36, lat: 43.77 },\n  { name: "函館", lon: 140.73, lat: 41.77 }, { name: "青森", lon: 140.74, lat: 40.82 },\n  { name: "盛岡", lon: 141.15, lat: 39.70 }, { name: "秋田", lon: 140.10, lat: 39.72 },\n  { name: "仙台", lon: 140.87, lat: 38.27 }, { name: "山形", lon: 140.36, lat: 38.24 },\n  { name: "福島", lon: 140.47, lat: 37.76 }, { name: "水戸", lon: 140.45, lat: 36.34 },\n  { name: "宇都宮", lon: 139.88, lat: 36.56 }, { name: "前橋", lon: 139.06, lat: 36.39 },\n  { name: "さいたま", lon: 139.65, lat: 35.86 }, { name: "千葉", lon: 140.12, lat: 35.61 },\n  { name: "東京", lon: 139.77, lat: 35.68 }, { name: "横浜", lon: 139.64, lat: 35.44 },\n  { name: "新潟", lon: 139.06, lat: 37.92 }, { name: "長野", lon: 138.18, lat: 36.65 },\n  { name: "甲府", lon: 138.57, lat: 35.66 }, { name: "富山", lon: 137.21, lat: 36.70 },\n  { name: "金沢", lon: 136.63, lat: 36.56 }, { name: "福井", lon: 136.22, lat: 36.07 },\n  { name: "静岡", lon: 138.38, lat: 34.98 }, { name: "名古屋", lon: 136.91, lat: 35.18 },\n  { name: "岐阜", lon: 136.72, lat: 35.42 }, { name: "津", lon: 136.51, lat: 34.73 },\n  { name: "大津", lon: 135.87, lat: 35.00 }, { name: "京都", lon: 135.77, lat: 35.01 },\n  { name: "大阪", lon: 135.50, lat: 34.69 }, { name: "神戸", lon: 135.20, lat: 34.69 },\n  { name: "奈良", lon: 135.83, lat: 34.68 }, { name: "和歌山", lon: 135.17, lat: 34.23 },\n  { name: "鳥取", lon: 134.24, lat: 35.50 }, { name: "松江", lon: 133.05, lat: 35.47 },\n  { name: "岡山", lon: 133.92, lat: 34.66 }, { name: "広島", lon: 132.46, lat: 34.39 },\n  { name: "山口", lon: 131.47, lat: 34.19 }, { name: "徳島", lon: 134.55, lat: 34.07 },\n  { name: "高松", lon: 134.04, lat: 34.34 }, { name: "松山", lon: 132.77, lat: 33.84 },\n  { name: "高知", lon: 133.53, lat: 33.56 }, { name: "福岡", lon: 130.42, lat: 33.61 },\n  { name: "佐賀", lon: 130.30, lat: 33.25 }, { name: "長崎", lon: 129.87, lat: 32.75 },\n  { name: "熊本", lon: 130.71, lat: 32.79 }, { name: "大分", lon: 131.61, lat: 33.24 },\n  { name: "宮崎", lon: 131.42, lat: 31.91 }, { name: "鹿児島", lon: 130.56, lat: 31.56 },\n  { name: "那覇", lon: 127.68, lat: 26.21 },\n]);\n')
+chunks.append('];\n\n\nlet worldCache: [number, number][][] | null = null;\n\n/**\n * 🗺️ 世界海岸線リング（復号結果を共有）。一覧自体は凍結し、\n * 呼び出し側の変更で以降の描画を汚染できないようにする。\n * リング・頂点は読み取り専用として扱う（凍結すると描画が遅くなる）。\n */\nexport function worldRings(): [number, number][][] {\n  worldCache ??= Object.freeze(\n    WORLD_RINGS.flatMap((enc) => decodeRings(enc)),\n  ) as [number, number][][];\n  return worldCache;\n}\n\n/**\n * 🗺️ インセットラベル用の日本の主要都市（公知の地理的事実）。\n */\nexport const JP_CITIES: readonly { name: string; lon: number; lat: number }[] = Object.freeze([\n  { name: "札幌", lon: 141.35, lat: 43.06 }, { name: "旭川", lon: 142.36, lat: 43.77 },\n  { name: "函館", lon: 140.73, lat: 41.77 }, { name: "青森", lon: 140.74, lat: 40.82 },\n  { name: "盛岡", lon: 141.15, lat: 39.70 }, { name: "秋田", lon: 140.10, lat: 39.72 },\n  { name: "仙台", lon: 140.87, lat: 38.27 }, { name: "山形", lon: 140.36, lat: 38.24 },\n  { name: "福島", lon: 140.47, lat: 37.76 }, { name: "水戸", lon: 140.45, lat: 36.34 },\n  { name: "宇都宮", lon: 139.88, lat: 36.56 }, { name: "前橋", lon: 139.06, lat: 36.39 },\n  { name: "さいたま", lon: 139.65, lat: 35.86 }, { name: "千葉", lon: 140.12, lat: 35.61 },\n  { name: "東京", lon: 139.77, lat: 35.68 }, { name: "横浜", lon: 139.64, lat: 35.44 },\n  { name: "新潟", lon: 139.06, lat: 37.92 }, { name: "長野", lon: 138.18, lat: 36.65 },\n  { name: "甲府", lon: 138.57, lat: 35.66 }, { name: "富山", lon: 137.21, lat: 36.70 },\n  { name: "金沢", lon: 136.63, lat: 36.56 }, { name: "福井", lon: 136.22, lat: 36.07 },\n  { name: "静岡", lon: 138.38, lat: 34.98 }, { name: "名古屋", lon: 136.91, lat: 35.18 },\n  { name: "岐阜", lon: 136.72, lat: 35.42 }, { name: "津", lon: 136.51, lat: 34.73 },\n  { name: "大津", lon: 135.87, lat: 35.00 }, { name: "京都", lon: 135.77, lat: 35.01 },\n  { name: "大阪", lon: 135.50, lat: 34.69 }, { name: "神戸", lon: 135.20, lat: 34.69 },\n  { name: "奈良", lon: 135.83, lat: 34.68 }, { name: "和歌山", lon: 135.17, lat: 34.23 },\n  { name: "鳥取", lon: 134.24, lat: 35.50 }, { name: "松江", lon: 133.05, lat: 35.47 },\n  { name: "岡山", lon: 133.92, lat: 34.66 }, { name: "広島", lon: 132.46, lat: 34.39 },\n  { name: "山口", lon: 131.47, lat: 34.19 }, { name: "徳島", lon: 134.55, lat: 34.07 },\n  { name: "高松", lon: 134.04, lat: 34.34 }, { name: "松山", lon: 132.77, lat: 33.84 },\n  { name: "高知", lon: 133.53, lat: 33.56 }, { name: "福岡", lon: 130.42, lat: 33.61 },\n  { name: "佐賀", lon: 130.30, lat: 33.25 }, { name: "長崎", lon: 129.87, lat: 32.75 },\n  { name: "熊本", lon: 130.71, lat: 32.79 }, { name: "大分", lon: 131.61, lat: 33.24 },\n  { name: "宮崎", lon: 131.42, lat: 31.91 }, { name: "鹿児島", lon: 130.56, lat: 31.56 },\n  { name: "那覇", lon: 127.68, lat: 26.21 },\n]);\n')
 atomic_write(out_path, ''.join(chunks))
 print('書き出し完了')

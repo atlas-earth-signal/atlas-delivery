@@ -78,9 +78,7 @@ describe('approval gate', () => {
       ATLAS_APPROVAL_KINDS: 'tsunami',
       ATLAS_APPROVAL_MIN_SEVERITY: 'high',
     });
-    // ------------------
-    // quake/high：種別が一致しない→ゲート対象外。
-    // ------------------
+    // 💡 quake/high：種別が一致しない→ゲート対象外。
     expect(delivery.enqueue(event, 'new').length).toBe(1);
     const {event: wave} = store.upsertEvent({
       sourceId: 'jma-xml',
@@ -89,9 +87,7 @@ describe('approval gate', () => {
       title: '津波注意報',
       severity: 'medium',
     });
-    // ------------------
-    // tsunami だが重要度の下限未満→ゲート対象外。
-    // ------------------
+    // 💡 tsunami だが重要度の下限未満→ゲート対象外。
     expect(delivery.enqueue(wave, 'new').length).toBe(1);
     const {event: bigWave} = store.upsertEvent({
       sourceId: 'jma-xml',
@@ -109,9 +105,7 @@ describe('approval gate', () => {
     const {store, delivery, event} = setup({
       ATLAS_APPROVAL_MIN_SEVERITY: 'high',
     });
-    // ------------------
-    // quake M6 = high
-    // ------------------
+    // 💡 quake M6 = high
     expect(delivery.enqueue(event, 'new')).toEqual([]);
     const {event: small} = store.upsertEvent({
       sourceId: 'usgs',
@@ -120,9 +114,7 @@ describe('approval gate', () => {
       title: 'M5.0 Y',
       magnitude: 5.0,
     });
-    // ------------------
-    // medium：配信しきい値以上、承認下限未満。
-    // ------------------
+    // 📡 medium：配信しきい値以上、承認下限未満。
     expect(delivery.enqueue(small, 'new').length).toBe(1);
     store.close();
   });
@@ -182,9 +174,7 @@ describe('approval gate', () => {
 
   test('approved initial-sync backlog still aggregates into the initial digest', () => {
     const store = new Store(':memory:');
-    // ------------------
-    // 集約オン
-    // ------------------
+    // 💡 集約オン
     const config = parseConfig({ATLAS_APPROVAL_KINDS: 'quake'});
     const delivery = new Delivery({
       store,
@@ -211,9 +201,7 @@ describe('approval gate', () => {
       null,
       new Date(),
     )!;
-    // ------------------
-    // 初回同期バケットへ解放され、即時送信されない。
-    // ------------------
+    // 📡 初回同期バケットへ解放され、即時送信されない。
     expect(delivery.releaseApproval(decided)).toEqual([]);
     expect(store.pendingDigestItems().length).toBe(1);
     expect(store.pendingDigestItems()[0]?.initialSync).toBe(true);

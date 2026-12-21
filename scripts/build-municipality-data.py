@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-# ------------------------------------------------------------------
-# src/municipality-data.ts を国土数値情報
+# 🗺️ src/municipality-data.ts を国土数値情報
 # 行政区域データ（N03、2025年版）から再生成する。
 #
 # 出典: 国土交通省 国土数値情報ダウンロードサイト
@@ -18,7 +17,6 @@
 #   python3 scripts/build-municipality-data.py [ZIP置き場]
 #
 # 出力先は $MUNICIPALITY_DATA_OUT で上書きできる。
-# ------------------------------------------------------------------
 import io
 import json
 import math
@@ -32,18 +30,14 @@ from geo_build_common import atomic_write, download_capped, read_capped
 
 BASE_URL = "https://nlftp.mlit.go.jp/ksj/gml/data/N03/N03-2025"
 TOL = 0.006
-# ------------------
-# 小島嶼の除去条件（対角と面積の両方が小さいリング）。
-# ------------------
+# 💡 小島嶼の除去条件（対角と面積の両方が小さいリング）。
 MIN_DIAG = 0.01
 MIN_AREA = 0.00002
 
 
 def dp(points, tol):
-    # ------------------------------------------------------------------
-    # 閉じたリングは同じ点で始まり終わるため距離判定が退化する。
+    # ✅ 閉じたリングは同じ点で始まり終わるため距離判定が退化する。
     # 最遠点で分割し、両方の鎖を単純化する（build-geo-data.pyと同じ）。
-    # ------------------------------------------------------------------
     if len(points) > 3 and points[0] == points[-1]:
         ax, ay = points[0]
         far = max(range(1, len(points) - 1),
@@ -91,9 +85,7 @@ def ring_area(r):
 
 
 def encode_ring(ring):
-    # ------------------
-    # 0.001度へ量子化し、初点絶対値＋差分で符号化する。
-    # ------------------
+    # 💡 0.001度へ量子化し、初点絶対値＋差分で符号化する。
     pts = []
     for x, y in ring:
         q = (round(x * 1000), round(y * 1000))
@@ -121,9 +113,7 @@ def load_prefecture(zip_dir, code):
         atomic_write(path, data, mode="wb")
     with zipfile.ZipFile(io.BytesIO(data)) as zf:
         geojson_name = next(n for n in zf.namelist() if n.endswith(".geojson"))
-        # ------------------
-        # zip bomb対策: 展開後サイズに上限を付ける
-        # ------------------
+        # 💡 zip bomb対策: 展開後サイズに上限を付ける
         info = zf.getinfo(geojson_name)
         if info.file_size > 512 * 1024 * 1024:
             raise ValueError(f"GeoJSONが大きすぎます: {info.file_size} バイト")
@@ -140,9 +130,7 @@ def main():
             pref = props.get("N03_001")
             city = props.get("N03_004")
             ward = props.get("N03_005")
-            # ------------------
-            # 市区町村名の無い区域（所属未定地等）は描かない。
-            # ------------------
+            # 💡 市区町村名の無い区域（所属未定地等）は描かない。
             if not pref or not city:
                 continue
             encoded = []
@@ -164,10 +152,11 @@ def main():
         os.path.dirname(os.path.abspath(__file__)), "..",
         "src", "municipality-data.ts")
     lines = [
-        "/* ------- 市区町村境界データ（国土数値情報 N03） ----------- */",
+        "/*",
+        " * 💡 市区町村境界データ（国土数値情報 N03）",
+        " */",
         "/**",
-        " * ------------------------------------------------------------------",
-        " * 震度分布図の市区町村塗り分け用境界データ。",
+        " * 🌋 震度分布図の市区町村塗り分け用境界データ。",
         " *",
         " * 出典: 国土交通省 国土数値情報ダウンロードサイト",
         " * 「行政区域データ」（N03、2025年版、2025年1月1日時点）",
@@ -179,21 +168,30 @@ def main():
         " *",
         " * 模式的な参照地理情報であり、測量データではなく、避難判断には",
         " * 使わない。境界が未確定の地域は原典の暫定境界に従う。",
-        " * ------------------------------------------------------------------",
         " */",
         "",
         "export interface MunicipalityShape {",
-        "  /** ------- 都道府県名（例: 群馬県）。 ----------- */",
+        "  /**",
+        "   * 💡 都道府県名（例: 群馬県）。",
+        "   */",
         "  pref: string;",
-        "  /** ------- 市区町村名（例: 前橋市、千代田区）。 ----------- */",
+        "  /**",
+        "   * 💡 市区町村名（例: 前橋市、千代田区）。",
+        "   */",
         "  name: string;",
-        "  /** ------- 政令指定都市の行政区名（無ければ空文字）。 ----------- */",
+        "  /**",
+        "   * 💡 政令指定都市の行政区名（無ければ空文字）。",
+        "   */",
         "  ward: string;",
-        "  /** ------- 差分符号化リング。decodeRings()で復号する。 ----------- */",
+        "  /**",
+        "   * 💡 差分符号化リング。decodeRings()で復号する。",
+        "   */",
         "  rings: string;",
         "}",
         "",
-        f"/** ------- 全{len(rows)}件（政令指定都市は行政区単位）。 ----------- */",
+        "/**",
+        f" * 💡 全{len(rows)}件（政令指定都市は行政区単位）。",
+        " */",
         "export const JP_MUNICIPALITIES: MunicipalityShape[] = [",
     ]
     for pref, city, ward, rings in rows:

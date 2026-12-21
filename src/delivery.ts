@@ -23,17 +23,13 @@ import {formatMessage} from './message.ts';
 import {sendDeliveryJob, type FlashImageCacheEntry} from './sender.ts';
 
 /**
- * ------------------
- * ダイジェスト・配信文の公開API（実体はdigest.ts/message.ts）。
- * ------------------
+ * 📡 ダイジェスト・配信文の公開API（実体はdigest.ts/message.ts）。
  */
 export {formatDigestText, type DigestSummary} from './digest.ts';
 export {formatMessage, replaceEmbedImage} from './message.ts';
 
 /**
- * ------------------
- * Deliveryの依存。fetchFn未指定時はグローバルfetchを使う。
- * ------------------
+ * 💡 Deliveryの依存。fetchFn未指定時はグローバルfetchを使う。
  */
 export interface DeliveryOptions {
   store: Store;
@@ -41,53 +37,40 @@ export interface DeliveryOptions {
   logger: Logger;
   fetchFn?: typeof fetch;
   /**
-   * ------------------
-   * 表示名/帰属の参照（取り込みカタログから）。
-   * ------------------
+   * 📄 表示名/帰属の参照（取り込みカタログから）。
    */
   describeSource: DescribeSource;
 }
 
 /**
- * ------------------
- * enqueueの振り分けを変える任意指定（初回同期・集約固定・重複・承認済み）。
- * ------------------
+ * 💡 enqueueの振り分けを変える任意指定（初回同期・集約固定・重複・承認済み）。
  */
 export interface EnqueueOptions {
   /**
-   * ------------------
-   * 出典の初回同期成功：滞留分であり、新鮮な発生ではない。
-   * ------------------
+   * 📄 出典の初回同期成功：滞留分であり、新鮮な発生ではない。
    */
   initialSync?: boolean;
   /**
-   * -------------------------------------------------------------
-   * 集約を決して迂回しない（大量のアクティブ集合閉鎖）：遷移は
+   * 📄 集約を決して迂回しない（大量のアクティブ集合閉鎖）：遷移は
    * 高重要度でも出典×種別のダイジェストウィンドウに参加し、
    * 大量復旧はバーストではなく1件のダイジェストになる。
-   * -------------------------------------------------------------
    */
   aggregateOnly?: boolean;
   /**
-   * -------------------------------------------------------------
-   * 経路横断の重複：この遷移は主メンバー経由で既に配信された
+   * 📡 経路横断の重複：この遷移は主メンバー経由で既に配信された
    * インシデントの繰り返しである（イベントidが与えられる）。
    * 重複抑制の判定として記録され、何も送信されない。
    * 実質的な更新がこれを設定して到着することはない（storeが判定）。
-   * -------------------------------------------------------------
    */
   duplicateOf?: string | null;
   /**
-   * ------------------
-   * 承認済みリクエスト解放時に設定。承認ゲートを迂回する。
-   * ------------------
+   * 🔌 承認済みリクエスト解放時に設定。承認ゲートを迂回する。
    */
   approved?: boolean;
 }
 
 /**
- * ------------------------------------------------------------------
- * 古い滞留分のガード判定。初回同期の印付けは最初の取得成功のみを
+ * 🌦️ 古い滞留分のガード判定。初回同期の印付けは最初の取得成功のみを
  * カバーする。既存イベント（例：数か月前に発令された避難指示）の
  * 内容が後のポーリングで変化すると、さもなければ高重要度の即時
  * 迂回を取り、ライブ配信有効時に新しい警報として送信されて
@@ -99,7 +82,6 @@ export interface EnqueueOptions {
  * タイムスタンプが付いた滞留分が永遠に「新鮮」として即時迂回を
  * 取り続けないよう、検知時刻で判定し直す。どちらの時刻も
  * 読めないイベントは滞留分として扱う。
- * ------------------------------------------------------------------
  */
 function isStaleBacklog(event: AtlasEvent, now: Date): boolean {
   const nowMs = now.getTime();
@@ -109,16 +91,13 @@ function isStaleBacklog(event: AtlasEvent, now: Date): boolean {
   }
   const firstSeenMs = Date.parse(event.firstSeenAt);
   if (!Number.isFinite(firstSeenMs)) return true;
-  // ------------------
-  // 検知時刻が未来なのは書き手との時計ずれとして新鮮に扱う。
+  // 🕐 検知時刻が未来なのは書き手との時計ずれとして新鮮に扱う。
   // 未来の発生時刻を信用しないのは上記分岐で担保される。
-  // ------------------
   return nowMs - firstSeenMs > 15 * 60_000;
 }
 
 /**
- * ------------------------------------------------------------------
- * 永続SQLiteキュー、イベントごとのクールダウン、指数バックオフ
+ * 🖼️ 永続SQLiteキュー、イベントごとのクールダウン、指数バックオフ
  * 再試行、復旧通知を備えた配信。
  *
  * スロットリング/集約（既定オン、ATLAS_DELIVERY_AGGREGATION=offで
@@ -145,7 +124,6 @@ function isStaleBacklog(event: AtlasEvent, now: Date): boolean {
  *
  * 実送信（HTTP・429・画像添付）は sender.ts、文面は message.ts /
  * digest.ts / embed.ts が担う。本クラスは振り分けとキュー管理のみ。
- * ------------------------------------------------------------------
  */
 export class Delivery {
   private processInFlight: Promise<{
@@ -167,10 +145,8 @@ export class Delivery {
     const out: ('webhook' | 'discord')[] = [];
     if (this.opts.config.webhookUrl) out.push('webhook');
     if (this.opts.config.discordWebhookUrl) out.push('discord');
-    // ------------------
-    // 宛先未設定のドライランでも、運用者が送信予定内容を見られるよう、
+    // 📡 宛先未設定のドライランでも、運用者が送信予定内容を見られるよう、
     // 汎用webhookジョブを1件記録する。
-    // ------------------
     if (!out.length && !this.opts.config.discordBotToken) out.push('webhook');
     return out;
   }
@@ -227,9 +203,7 @@ export class Delivery {
         channel === 'discord'
           ? JSON.stringify({
               embeds: [embed],
-              // ------------------
-              // 上流テキスト由来のメンションで通知を飛ばさない。
-              // ------------------
+              // 📡 上流テキスト由来のメンションで通知を飛ばさない。
               allowed_mentions: {parse: []},
             })
           : JSON.stringify({
@@ -288,9 +262,7 @@ export class Delivery {
         ),
       );
     }
-    // ------------------
-    // Discord botファンアウト：この種別を購読するチャンネルごとに1ジョブ。
-    // ------------------
+    // 💬 Discord botファンアウト：この種別を購読するチャンネルごとに1ジョブ。
     for (const sub of subscriptions) {
       jobs.push(
         store.enqueueDelivery(
@@ -321,10 +293,8 @@ export class Delivery {
   }
 
   /**
-   * ------------------------------------------------------------------
-   * 遷移を振り分ける：即時、ダイジェストウィンドウ、相殺、または抑制。
+   * 💡 遷移を振り分ける：即時、ダイジェストウィンドウ、相殺、または抑制。
    * 今作成されたジョブを返す（集約/抑制時は空）。
-   * ------------------------------------------------------------------
    */
   enqueue(
     event: AtlasEvent,
@@ -348,16 +318,12 @@ export class Delivery {
       );
       return [];
     }
-    // ------------------
-    // 復旧/失効通知は元が送信されていれば常に出る。
+    // 📡 復旧/失効通知は元が送信されていれば常に出る。
     // new/updatedは重要度しきい値を満たさなければならない。
-    // ------------------
     /*
-     * ------------------
-     * 復旧・失効は、元イベントの送信実績がある場合だけ出す。
+     * 📡 復旧・失効は、元イベントの送信実績がある場合だけ出す。
      * しきい値未満で抑制されたイベントの復旧だけが届く
      * 孤立通知を防ぐ。
-     * ------------------
      */
     if (transition === 'expired') {
       const sent = ['webhook', 'discord', 'discord-bot'].some(
@@ -388,11 +354,9 @@ export class Delivery {
       return [];
     }
     if (transition === 'updated' && config.deliveryCooldownSec > 0) {
-      // ------------------
-      // クールダウンは全チャンネルで見る。bot専用構成では
+      // ⚠️ クールダウンは全チャンネルで見る。bot専用構成では
       // channels() が空になり、従来は判定自体が壊れていた。
       // 宛先を後から外した場合も、直近の送信は抑制理由になる。
-      // ------------------
       let lastMs = -Infinity;
       for (const channel of ['webhook', 'discord', 'discord-bot']) {
         const last = store.lastDeliveryAt(event.id, channel);
@@ -424,12 +388,10 @@ export class Delivery {
       return [];
     }
 
-    // ------------------
-    // 承認ゲート：一致する遷移は即時/ダイジェスト配信に入らず
+    // 📡 承認ゲート：一致する遷移は即時/ダイジェスト配信に入らず
     // 承認キューで待つ。しきい値未満、クールダウン抑制、無音の
     // 初回同期遷移は決してゲートに到達しない（いずれにせよ
     // 配信されないため）。
-    // ------------------
     if (!opts.approved && this.requiresApproval(event)) {
       const approval = store.createApprovalRequest(
         {event, transition, initialSync, ttlSec: config.approvalTtlSec},
@@ -452,9 +414,7 @@ export class Delivery {
     }
 
     if (!config.deliveryAggregation && !aggregateOnly) {
-      // ------------------
-      // 従来のイベント単位配信。
-      // ------------------
+      // 📡 従来のイベント単位配信。
       const jobs = this.enqueueEventJobs(event, transition, now, false);
       this.decide(
         event,
@@ -467,12 +427,10 @@ export class Delivery {
       return jobs;
     }
 
-    // ------------------
-    // 復旧の相殺：イベントはまだダイジェストウィンドウで待っているため、
+    // 📡 復旧の相殺：イベントはまだダイジェストウィンドウで待っているため、
     // 二重通知せず復旧をそのダイジェストに折り込む。同じイベントの
     // 保留項目が複数あれば全て相殺する（1件だけだと残りが
     // 「継続中」として数えられてしまう）。
-    // ------------------
     if (
       (transition === 'recovered' || transition === 'expired') &&
       !initialSync
@@ -494,10 +452,8 @@ export class Delivery {
       }
     }
 
-    // ------------------
-    // 高重要度は集約とレート制限を迂回する。初回同期の滞留分は例外：
+    // 📡 高重要度は集約とレート制限を迂回する。初回同期の滞留分は例外：
     // 既存状態であり、1件のダイジェストとして配信される。
-    // ------------------
     if (
       !aggregateOnly &&
       severityRank(event.severity) >=
@@ -515,19 +471,16 @@ export class Delivery {
       return jobs;
     }
 
-    /* ------------------
-       出典×種別で集約（初回同期：出典ごと、全種別）。区切りは
+    /* 🗄️ 出典×種別で集約（初回同期：出典ごと、全種別）。区切りは
        '|' とする: NUL区切りは Node 22 の node:sqlite が TEXT の
        読み戻しで NUL 以降を切り捨てるため、DB保存するキーには
        使えない（出典ID・種別はどちらも '|' を含まないスラッグ）。
-       ------------------ */
+     */
     const bucketKey = initialSync
       ? `${event.sourceId}|__initial__`
       : `${event.sourceId}|${event.kind}`;
-    // ------------------
-    // 同じイベント×遷移が既にウィンドウ内にあれば重複として数えない。
+    // 🚀 同じイベント×遷移が既にウィンドウ内にあれば重複として数えない。
     // 呼び出し側の再試行や再起動後の再生で件数が膨らむのを防ぐ。
-    // ------------------
     const existing = store.findPendingDigestItem(event.id);
     if (
       existing &&
@@ -599,12 +552,10 @@ export class Delivery {
   }
 
   /**
-   * ------------------------------------------------------------------
-   * 承認ゲート述語（ATLAS_APPROVAL_KINDS /
+   * ⚙️ 承認ゲート述語（ATLAS_APPROVAL_KINDS /
    * ATLAS_APPROVAL_MIN_SEVERITY）。両方未設定＝ゲート無効。両方設定時は
    * 遷移が種別一覧と重要度下限の両方に一致しなければならない。
    * 一方のみの設定はその次元だけを制約する。
-   * ------------------------------------------------------------------
    */
   requiresApproval(event: AtlasEvent): boolean {
     const {approvalKinds, approvalMinSeverity} = this.opts.config;
@@ -621,12 +572,10 @@ export class Delivery {
   }
 
   /**
-   * ------------------------------------------------------------------
-   * 承認済みリクエストを通常配信へ解放し、承認時点で評価する
+   * 📡 承認済みリクエストを通常配信へ解放し、承認時点で評価する
    * （集約ウィンドウ/クールダウンは今から開始）。
    * 呼び出し側（server）が承認/却下の監査遷移を所有するが、
    * 承認済みでないリクエストはここでも解放しない（防御）。
-   * ------------------------------------------------------------------
    */
   releaseApproval(approval: ApprovalRequest, now = new Date()): DeliveryJob[] {
     if (approval.status !== 'approved') {
@@ -643,9 +592,7 @@ export class Delivery {
   }
 
   /**
-   * ------------------
-   * TTLを過ぎた保留中承認を失効させる。失効したものを返す。
-   * ------------------
+   * 💡 TTLを過ぎた保留中承認を失効させる。失効したものを返す。
    */
   expireApprovals(now = new Date()): ApprovalRequest[] {
     const expired = this.opts.store.expireApprovals(now);
@@ -659,9 +606,7 @@ export class Delivery {
   }
 
   /**
-   * ------------------
-   * 出典の初回同期ウィンドウを閉じ、ダイジェストを今フラッシュさせる。
-   * ------------------
+   * 📄 出典の初回同期ウィンドウを閉じ、ダイジェストを今フラッシュさせる。
    */
   endInitialSync(sourceId: string, now = new Date()): void {
     if (this.opts.config.deliveryInitialSync !== 'digest') return;
@@ -669,11 +614,9 @@ export class Delivery {
   }
 
   /**
-   * ------------------------------------------------------------
-   * 閉じたダイジェストウィンドウを配信ジョブへフラッシュし、出典ごとの
+   * 📡 閉じたダイジェストウィンドウを配信ジョブへフラッシュし、出典ごとの
    * レート制限を守る（超過分は繰り越し、決して破棄しない）。
    * 1バケットの失敗で他バケットと通常ジョブを止めない。
-   * ------------------------------------------------------------
    */
   flushDigests(now = new Date()): {
     digests: number;
@@ -721,10 +664,8 @@ export class Delivery {
         since,
       );
       if (count >= config.deliveryRateLimitCount) {
-        // ------------------
-        // 最も古い計数対象配信がウィンドウを離れる時点まで繰り越し
+        // 📡 最も古い計数対象配信がウィンドウを離れる時点まで繰り越し
         // （少なくともダイジェストウィンドウ1つ分）、その間新しい項目を統合する。
-        // ------------------
         const freesAt = oldestAt
           ? Date.parse(oldestAt) + config.deliveryRateLimitWindowSec * 1000
           : now.getTime() + config.deliveryDigestWindowSec * 1000;
@@ -831,12 +772,10 @@ export class Delivery {
         );
       }
     }
-    // ------------------
-    // 宛先が1件もない場合（bot専用構成で購読チャンネルなし、
+    // 📡 宛先が1件もない場合（bot専用構成で購読チャンネルなし、
     // 初回同期ダイジェスト等）はジョブを作らず、項目を消化済みに
     // して判定だけ残す。従来は jobs[0] 参照で例外となり、
     // ダイジェストも通常ジョブも毎tick止まり続けていた。
-    // ------------------
     store.markDigestItemsDigested(
       items.map(i => i.id),
       jobs[0]?.id ?? '',
@@ -871,11 +810,9 @@ export class Delivery {
   }
 
   /**
-   * ------------------------------------------------------------------
-   * ダイジェストをフラッシュし、期限到来ジョブを処理。結果別件数を返す。
+   * 💡 ダイジェストをフラッシュし、期限到来ジョブを処理。結果別件数を返す。
    * 再入は同じ実行を共有する：重なったtickが同じジョブを二重に
    * 送らないため（呼び出し側のガードに加えた防御）。
-   * ------------------------------------------------------------------
    */
   processDue(now = new Date()): Promise<{
     sent: number;
@@ -903,10 +840,8 @@ export class Delivery {
   }> {
     const {config, store, logger} = this.opts;
     const startedReal = Date.now();
-    // ------------------
-    // 注入された時刻を基準に、実経過時間を加えた「現在」を使う。
+    // 📡 注入された時刻を基準に、実経過時間を加えた「現在」を使う。
     // 遅い送信が続いても sentAt / 次回試行時刻が過去へずれない。
-    // ------------------
     const effectiveNow = () =>
       new Date(now.getTime() + (Date.now() - startedReal));
     this.expireApprovals(now);
@@ -919,11 +854,9 @@ export class Delivery {
       digests: flushed.digests,
       carried: flushed.carried,
     };
-    // ------------------
-    // 即時ジョブ（高重要度）を先に送る。遅いwebhookの後ろで
+    // 🌋 即時ジョブ（高重要度）を先に送る。遅いwebhookの後ろで
     // 緊急地震速報が待たされないようにするため。同順位内は
     // 作成順を保つ（安定ソート）。
-    // ------------------
     const due = store
       .dueDeliveries(now)
       .sort((a, b) => Number(b.immediate) - Number(a.immediate));

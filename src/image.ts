@@ -35,9 +35,7 @@ import {
 } from './text.ts';
 
 /**
- * ------------------
- * 速報画像まわりの公開API（実体はlabels/intensity/card-content等）。
- * ------------------
+ * 🖼️ 速報画像まわりの公開API（実体はlabels/intensity/card-content等）。
  */
 export {
   FLASH_IMAGE_KINDS,
@@ -72,8 +70,7 @@ export {highlightedPrefectures, intensityAreasOf} from './card-map.ts';
 export {escapeXml, formatJst, formatJstShort, wrapText} from './text.ts';
 
 /**
- * ------------------------------------------------------------------
- * 依存なしSVGイベントカードとしての速報画像。
+ * 🌋 依存なしSVGイベントカードとしての速報画像。
  *
  * デザイン方針は「3秒で分かる」こと。同じ事実を繰り返さず、
  * 内部用語（重要度/新規）も使わない。このレイアウトは上部帯で
@@ -112,21 +109,16 @@ export {escapeXml, formatJst, formatJstShort, wrapText} from './text.ts';
  * card-map.ts、震度分布図は quake-map.ts、共通基盤は labels.ts /
  * intensity.ts / text.ts。本ファイルはカードのレイアウト描画と
  * 公開APIの再エクスポートを担う。
- * ------------------------------------------------------------------
  */
 
 export interface EventCardOptions {
   transition?: Lifecycle;
   /**
-   * ------------------
-   * 出典表示名（describeSource経由で取り込みカタログから）。
-   * ------------------
+   * 📄 出典表示名（describeSource経由で取り込みカタログから）。
    */
   sourceName?: string | null;
   /**
-   * ------------------
-   * 帰属行。存在すればフッターに表示。
-   * ------------------
+   * 📄 帰属行。存在すればフッターに表示。
    */
   attribution?: string | null;
   width?: number;
@@ -134,22 +126,16 @@ export interface EventCardOptions {
 }
 
 /**
- * ------------------
- * 速報カードの既定幅（px）。Discordサムネイルでも読める1200。
- * ------------------
+ * 🖼️ 速報カードの既定幅（px）。Discordサムネイルでも読める1200。
  */
 export const EVENT_CARD_WIDTH = 1200;
 /**
- * ------------------
- * 速報カードの既定高さ（px）。1200x675の16:9。
- * ------------------
+ * 🖼️ 速報カードの既定高さ（px）。1200x675の16:9。
  */
 export const EVENT_CARD_HEIGHT = 675;
 
 /**
- * ------------------
- * カード寸法の検証（有限・正・上限内）。
- * ------------------
+ * 🖼️ カード寸法の検証（有限・正・上限内）。
  */
 function dimensionOf(value: number | undefined, fallback: number): number {
   if (value === undefined || !Number.isFinite(value) || value <= 0) {
@@ -159,30 +145,24 @@ function dimensionOf(value: number | undefined, fallback: number): number {
 }
 
 /**
- * ----------------------------------------------------------------
- * 1イベントを独立SVGカードとして描画する（既定1200x675）。
+ * 🖼️ 1イベントを独立SVGカードとして描画する（既定1200x675）。
  * 純粋かつ同期的。奇妙な入力でも決して投げない（欠落フィールドは
  * 省略、長文は折り返し、マークアップはエスケープ）。
- * ----------------------------------------------------------------
  */
 export function renderEventCardSvg(
   input: EventCardInput,
   opts: EventCardOptions = {},
 ): string {
-  // ------------------
-  // 遷移が復旧・終了なら、保存状態が未設定でも終了状態として描く。
+  // ⚙️ 遷移が復旧・終了なら、保存状態が未設定でも終了状態として描く。
   // 逆に保存状態が終了済みなら、遷移指定が無くても終了として描く。
-  // ------------------
   const event: EventCardInput =
     opts.transition === 'recovered' && !isClosedEvent(input)
       ? {...input, status: 'resolved'}
       : opts.transition === 'expired' && !isClosedEvent(input)
         ? {...input, status: 'expired'}
         : input;
-  // ------------------
-  // 観測点別震度のある国内地震は震度分布図形式で描く。
+  // 🌋 観測点別震度のある国内地震は震度分布図形式で描く。
   // 描けない場合（分布なし・海外・位置なし）は通常カードへ戻る。
-  // ------------------
   const distribution = renderQuakeDistributionSvg(event, {
     sourceName: opts.sourceName,
     attribution: opts.attribution,
@@ -191,15 +171,11 @@ export function renderEventCardSvg(
     height: opts.height,
   });
   if (distribution) return distribution;
-  // ------------------
-  // 寸法は有限な範囲へ収める。NaN・負値・巨大値はレイアウト計算と
+  // 🖼️ 寸法は有限な範囲へ収める。NaN・負値・巨大値はレイアウト計算と
   // SVG容量を壊すため、既定寸法へ戻すか上限で切る。
-  // ------------------
   const W = dimensionOf(opts.width, EVENT_CARD_WIDTH);
   const H = dimensionOf(opts.height, EVENT_CARD_HEIGHT);
-  // ------------------
-  // 終了状態は重要度色ではなく復旧・解除の緑で示す。
-  // ------------------
+  // 🚀 終了状態は重要度色ではなく復旧・解除の緑で示す。
   const sevColor = isClosedCardEvent(event)
     ? '#27ae60'
     : severityColorOf(event.severity);
@@ -212,9 +188,7 @@ export function renderEventCardSvg(
   let subtitle = subtitleOf(event, headline);
   const regionText = summarizeRegion(event.region) ?? '';
   if (!primary && regionText && !headline.includes(regionText) && subtitle) {
-    // ------------------
-    // 下の地域パネルが地域を担う。繰り返さない。
-    // ------------------
+    // 💡 下の地域パネルが地域を担う。繰り返さない。
     subtitle = subtitle.replace(regionText, '').trim() || null;
   }
   const changeNote = changeNoteOf(event);
@@ -261,10 +235,8 @@ export function renderEventCardSvg(
     `<rect width="${W}" height="14" fill="${sevColor}"/>`,
   ];
 
-  // ------------------
-  // ヘッダー：種別チップ + 読者向け状態 + 時刻。重要度は帯/チップの
+  // 🕐 ヘッダー：種別チップ + 読者向け状態 + 時刻。重要度は帯/チップの
   // 色であり、内部ラベルではない。
-  // ------------------
   const chip = kindLabel(event.kind);
   const statusW = status ? 36 + textEm(status) * 26 : 0;
   let chipFont = 29;
@@ -300,17 +272,13 @@ export function renderEventCardSvg(
     );
   }
 
-  // ------------------
-  // 見出し：場所または現象、列が許す限り大きく。切り捨てる前に
+  // 💡 見出し：場所または現象、列が許す限り大きく。切り捨てる前に
   // 見出しを縮小し（3行目を許し）、42pxの完全な見出しは
   // 「…」で終わる60px見出しより多くを伝える。
-  // ------------------
   let headlineFont = hasMap ? 60 : 74;
   const minHeadlineFont = hasMap ? 42 : 44;
   let headlineLines = wrapText(headline, textW / headlineFont, 3, true);
-  // ------------------
-  // 巨大な3行より完全な2行を優先。
-  // ------------------
+  // 💡 巨大な3行より完全な2行を優先。
   while (
     headlineFont > minHeadlineFont &&
     (headlineLines.length > 2 ||
@@ -321,10 +289,8 @@ export function renderEventCardSvg(
     headlineFont -= 4;
     headlineLines = wrapText(headline, textW / headlineFont, 3, true);
   }
-  // ------------------
-  // 病的なタイトルへの最終手段：「…」を表示するより、句読点境界で
+  // 🖥️ 病的なタイトルへの最終手段：「…」を表示するより、句読点境界で
   // 末尾節を落とす。
-  // ------------------
   if (headlineLines.some(l => l.endsWith('…'))) {
     const cut = headline.split(/[（(、]/)[0]!.trim();
     if (cut && cut !== headline) {
@@ -353,11 +319,9 @@ export function renderEventCardSvg(
     cursorY += (subLines.length - 1) * 38;
   }
 
-  // ------------------
-  // 主要指標パネル + 事実チップ。指標がなく地域がある場合、
+  // 🌦️ 主要指標パネル + 事実チップ。指標がなく地域がある場合、
   // 「どこで」に視覚的錨が残るよう地域自体がパネルになる
   // （例：気象警報）。
-  // ------------------
   cursorY += 24;
   const panelY = cursorY;
   const panelH = hasMap
@@ -442,15 +406,11 @@ export function renderEventCardSvg(
     cursorY = panelY + Math.ceil(chips.length / cols) * 96 - 12;
   }
 
-  // ------------------
-  // 補足ボックス：行動/見通し文のみ、完全な文、内容に合わせた
+  // 🌋 補足ボックス：行動/見通し文のみ、完全な文、内容に合わせた
   // サイズ（空の板なし）。該当すれば震度説明行を付け、読者が
   // 数値の実務的意味を知れるようにする。
-  // ------------------
   const boxY = cursorY + 20;
-  // ------------------
-  // 地図なし時は文字を大きくし、下半分の空きを内容で埋める。
-  // ------------------
+  // 🗺️ 地図なし時は文字を大きくし、下半分の空きを内容で埋める。
   const supplementFont = hasMap ? 27 : 36;
   const supplementLineH = hasMap ? 38 : 54;
   const availableH = footerLineY - 18 - boxY;
@@ -466,16 +426,12 @@ export function renderEventCardSvg(
     if (sentences.length === 0) {
       sentences.push(...guidanceSentences(event));
     } else if (event.kind === 'evacuation') {
-      // ------------------
-      // レベル番号だけでは読者に何をすべきか伝わらない。本文と並べて
+      // 💡 レベル番号だけでは読者に何をすべきか伝わらない。本文と並べて
       // 公式の意味を常に対にする。
-      // ------------------
       const meaning = guidanceSentences(event)[0];
       if (meaning && !sentences.some(s => s.includes(meaning.slice(0, 8)))) {
         sentences.unshift(meaning);
-        // ------------------
-        // ほぼ重複する汎用行動文を落とす。
-        // ------------------
+        // 💡 ほぼ重複する汎用行動文を落とす。
         for (let i = sentences.length - 1; i > 0; i--) {
           if (/危険な場所から避難|全員避難/.test(sentences[i]!)) {
             sentences.splice(i, 1);
@@ -483,10 +439,8 @@ export function renderEventCardSvg(
         }
       }
     }
-    // ------------------
-    // 文を落とす前に補足テキストを少し縮小する：24pxの完全な文は
+    // 💡 文を落とす前に補足テキストを少し縮小する：24pxの完全な文は
     // 27pxで落とした事実に勝る。
-    // ------------------
     let suppFont = supplementFont;
     let lines = fitSupplement(
       sentences,
@@ -506,10 +460,8 @@ export function renderEventCardSvg(
     }
     const totalLines = lines.length + descLines.length;
     if (totalLines > 0) {
-      // ------------------
-      // 地図がなければ補足パネルはフッターまで伸び、下半分が
+      // 🗺️ 地図がなければ補足パネルはフッターまで伸び、下半分が
       // 空の背景にならない。
-      // ------------------
       const boxH = hasMap
         ? totalLines * supplementLineH + 34
         : Math.max(totalLines * supplementLineH + 34, availableH);
@@ -541,9 +493,7 @@ export function renderEventCardSvg(
     parts.push(mapSvg(event, lat!, lon!, mapX, 128, mapW, 412));
   }
 
-  // ------------------
-  // フッター：帰属（複数提供者が要求）+ 免責。
-  // ------------------
+  // 📄 フッター：帰属（複数提供者が要求）+ 免責。
   const disclaimer = valueStatusNoteJa(event.kind, event.metadata);
   const rawAttribution = cleanText(opts.attribution);
   const attribution =
@@ -557,11 +507,9 @@ export function renderEventCardSvg(
       : null);
   let footerLeft = [sourceLine, disclaimer].filter(Boolean).join('　｜　');
   if (disclaimer && textEm(footerLeft) * 16 > W - pad * 2 - 130) {
-    // ------------------
-    // 免責は長い帰属に勝つ：どちらかを文途中で切り捨てるより
+    // 📡 免責は長い帰属に勝つ：どちらかを文途中で切り捨てるより
     // 帰属行を省略する方がよい（出典名は配信テキスト/コンソールに
     // 依然現れる）。
-    // ------------------
     footerLeft = disclaimer;
   }
   parts.push(
@@ -569,10 +517,8 @@ export function renderEventCardSvg(
       'stroke="#33506e"/>',
   );
   if (footerLeft) {
-    // ------------------
-    // 帰属+免責は両方残らなければならない：長い帰属の陰で免責を
+    // 📄 帰属+免責は両方残らなければならない：長い帰属の陰で免責を
     // 切り捨てず、縮小する。
-    // ------------------
     const footer = fitFont(footerLeft, W - pad * 2 - 130, 20, 16);
     parts.push(
       `<text x="${pad}" y="${footerLineY + 30}" font-size="${footer.font}" font-weight="bold" fill="#9db8d2">` +
@@ -588,9 +534,7 @@ export function renderEventCardSvg(
 }
 
 /**
- * ------------------
- * 保存済みイベント + describeSource参照用の便宜ラッパー。
- * ------------------
+ * 📁 保存済みイベント + describeSource参照用の便宜ラッパー。
  */
 export function renderAtlasEventCardSvg(
   event: AtlasEvent,
@@ -609,18 +553,14 @@ export function renderAtlasEventCardSvg(
 }
 
 /**
- * ------------------
- * 添付ファイル名 atlas-<種別>.<拡張子>。種別は安全な文字だけに落とす。
- * ------------------
+ * 📁 添付ファイル名 atlas-<種別>.<拡張子>。種別は安全な文字だけに落とす。
  */
 export function eventCardFilename(
   event: {kind: string},
   format: 'svg' | 'png' = 'svg',
 ): string {
-  // ------------------
-  // 種別は本来正規の識別子だが、添付ファイル名へ直接入るため
+  // 📁 種別は本来正規の識別子だが、添付ファイル名へ直接入るため
   // 安全な文字だけに落とす（パス区切りや空白を持ち込まない）。
-  // ------------------
   const kind = event.kind.replace(/[^A-Za-z0-9-]/g, '-') || 'event';
   return `atlas-${kind}.${format}`;
 }

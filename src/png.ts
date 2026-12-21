@@ -2,8 +2,7 @@ import {existsSync, readdirSync, statSync} from 'node:fs';
 import {basename, dirname, join} from 'node:path';
 
 /**
- * ------------------------------------------------------------------
- * 速報画像用のSVG -> PNGラスタライズ（Discordインラインプレビュー）。
+ * 🌦️ 速報画像用のSVG -> PNGラスタライズ（Discordインラインプレビュー）。
  *
  * 検討した選択肢：
  * - @resvg/resvg-js（採用）：napi経由のRust製resvg、MPL-2.0、約4.3MBの
@@ -24,19 +23,14 @@ import {basename, dirname, join} from 'node:path';
  * 運用者は fonts-noto-cjk をインストールするか、ATLAS_FLASH_FONT_PATH を
  * OFLフォントファイル/ディレクトリに向ける。CJKフォントがなければ、
  * 豆腐（文字化け四角）を出すよりラスタライズを拒否する。
- * ------------------------------------------------------------------
  */
 
 /**
- * ------------------
- * PNG化できない理由（任意依存・フォント欠落）を持つエラー。
- * ------------------
+ * 🖼️ PNG化できない理由（任意依存・フォント欠落）を持つエラー。
  */
 export class PngUnavailableError extends Error {
   /**
-   * ------------------
-   * 運用者向けの理由（英語の固定文。秘密情報は含まない）。
-   * ------------------
+   * 🔐 運用者向けの理由（英語の固定文。秘密情報は含まない）。
    */
   readonly reason: string;
 
@@ -48,22 +42,16 @@ export class PngUnavailableError extends Error {
 }
 
 /**
- * ------------------
- * renderSvgPngの任意指定。幅・フォント・テスト用注入点。
- * ------------------
+ * 🧪 renderSvgPngの任意指定。幅・フォント・テスト用注入点。
  */
 export interface PngOptions {
   width?: number;
   /**
-   * ------------------
-   * 明示的なフォントファイルまたはディレクトリ（ATLAS_FLASH_FONT_PATH）。
-   * ------------------
+   * 📁 明示的なフォントファイルまたはディレクトリ（ATLAS_FLASH_FONT_PATH）。
    */
   fontPath?: string | null;
   /**
-   * ------------------
-   * テスト用の継ぎ目：ラスタライザ/フォント一覧を注入する。
-   * ------------------
+   * 🧪 テスト用の継ぎ目：ラスタライザ/フォント一覧を注入する。
    */
   rasterize?: (
     svg: string,
@@ -124,27 +112,21 @@ function collectFonts(dir: string, depth: number, out: string[]): void {
 }
 
 /**
- * -----------------------------------------------------------------
- * CJKフォントファイルを探す。明示パス（ファイルまたはディレクトリ）が優先。
+ * 📁 CJKフォントファイルを探す。明示パス（ファイルまたはディレクトリ）が優先。
  * なければ一般的なシステムフォントディレクトリを走査。CJKフォントが
  * なければ [] を返す — 呼び出し側はフォールバックし、決して豆腐を出さない。
- * -----------------------------------------------------------------
  */
 export function discoverCjkFonts(explicitPath?: string | null): string[] {
   if (explicitPath) {
     try {
       const st = statSync(explicitPath);
       if (st.isFile()) {
-        // ------------------
-        // 1ウェイトだけ渡すとresvgは太字を合成できず、見出しや
+        // 💡 1ウェイトだけ渡すとresvgは太字を合成できず、見出しや
         // 数値まで細字で描かれてしまう。同じ場所にある対の
         // ウェイト（Regular↔Bold）も一緒に渡す。
-        // ------------------
         const siblings = [explicitPath];
-        // ------------------
-        // 置換はファイル名部分だけに行う。パス全体に当てると
+        // 📁 置換はファイル名部分だけに行う。パス全体に当てると
         // ディレクトリ名中の "Regular" 等を先に置換してしまう。
-        // ------------------
         const dir = dirname(explicitPath);
         const name = basename(explicitPath);
         for (const [from, to] of [
@@ -165,9 +147,7 @@ export function discoverCjkFonts(explicitPath?: string | null): string[] {
       if (st.isDirectory()) {
         const found: string[] = [];
         collectFonts(explicitPath, 3, found);
-        // ------------------
-        // 運用者が用意したディレクトリ：中の任意のフォントファイルを受け入れる。
-        // ------------------
+        // 📁 運用者が用意したディレクトリ：中の任意のフォントファイルを受け入れる。
         if (!found.length) {
           for (const name of readdirSync(explicitPath)) {
             if (/\.(ttf|otf|ttc)$/i.test(name))
@@ -190,11 +170,9 @@ export function discoverCjkFonts(explicitPath?: string | null): string[] {
 }
 
 /**
- * -----------------------------------------------------------------
- * 候補からRegular+Boldの組を選ぶ。Sansを優先し、太字だけ・
+ * 🖼️ 候補からRegular+Boldの組を選ぶ。Sansを優先し、太字だけ・
  * 通常だけに偏らないよう各ウェイト1件ずつ取る。追加のTTCは
  * どれも描画ごとにresvgが解析しなければならない数MBになる。
- * -----------------------------------------------------------------
  */
 function pickFontPair(found: string[]): string[] {
   const rank = (p: string) =>
@@ -206,10 +184,8 @@ function pickFontPair(found: string[]): string[] {
   );
   const sans = sorted.filter(f => /Sans/i.test(f) && !/Mono|Serif/i.test(f));
   const pool = sans.length ? sans : sorted;
-  // ------------------
-  // 太字は Bold（斜体でないもの）を、通常は Regular を優先する。
+  // 💡 太字は Bold（斜体でないもの）を、通常は Regular を優先する。
   // Thin/Black 等を通常ウェイトとして拾うと本文が読みにくくなる。
-  // ------------------
   const bold =
     pool.find(f => /Bold/i.test(f) && !/Italic|Oblique/i.test(f)) ??
     pool.find(f => /Bold/i.test(f));
@@ -223,12 +199,10 @@ function pickFontPair(found: string[]): string[] {
 let fontCache: {key: string; files: string[]; at: number} | null = null;
 
 /**
- * ------------------------------------------------------------------
- * フォント探索結果のキャッシュ。見つかった場合は不変として保持し、
+ * ⚡ フォント探索結果のキャッシュ。見つかった場合は不変として保持し、
  * 見つからなかった場合は60秒だけ保持する：運用者が後から
  * フォントを入れても再起動なしで拾えるようにしつつ、フォントの
  * ない環境で毎ジョブ全ディレクトリを走査しないため。
- * ------------------------------------------------------------------
  */
 function cachedFonts(explicitPath?: string | null): string[] {
   const key = explicitPath ?? '';
@@ -244,9 +218,7 @@ function cachedFonts(explicitPath?: string | null): string[] {
 }
 
 /**
- * ------------------
- * テストフック：探索済みフォントを忘れる。
- * ------------------
+ * 🧪 テストフック：探索済みフォントを忘れる。
  */
 export function resetPngFontCache(): void {
   fontCache = null;
@@ -279,11 +251,9 @@ async function resvgRasterize(
 }
 
 /**
- * ------------------------------------------------------------------
- * SVGカードをPNGバイト列にラスタライズする。任意のラスタライザまたはCJK
+ * 🖼️ SVGカードをPNGバイト列にラスタライズする。任意のラスタライザまたはCJK
  * フォントが欠けると PngUnavailableError を投げる。その他のエラーは
  * 伝播する。呼び出し側はあらゆる失敗でSVG/テキストにフォールバックする。
- * ------------------------------------------------------------------
  */
 export async function renderSvgPng(
   svg: string,
@@ -296,9 +266,7 @@ export async function renderSvgPng(
     );
   }
   const rasterize = opts.rasterize ?? resvgRasterize;
-  // ------------------
-  // 幅は有限な範囲へ収める（巨大ラスタでメモリを圧迫しない）。
-  // ------------------
+  // ⚡ 幅は有限な範囲へ収める（巨大ラスタでメモリを圧迫しない）。
   const width =
     opts.width !== undefined && Number.isFinite(opts.width)
       ? Math.min(4096, Math.max(16, Math.round(opts.width)))
@@ -311,9 +279,7 @@ export async function renderSvgPng(
 }
 
 /**
- * ------------------
- * 可能ならPNG、そうでなければnull（決して投げない）。
- * ------------------
+ * 🖼️ 可能ならPNG、そうでなければnull（決して投げない）。
  */
 export async function tryRenderSvgPng(
   svg: string,

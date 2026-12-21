@@ -1,16 +1,12 @@
 /**
- * ------------------------------------------------------------------
- * 震度クラス・津波区分・観測点別震度の共通定義。
+ * 🌋 震度クラス・津波区分・観測点別震度の共通定義。
  * 速報カード（image）と震度分布図（quake-map）と Embed（bot）で
  * 同じ正規化・同じ色を使うための唯一の置き場。
- * ------------------------------------------------------------------
  */
 
 /**
- * ------------------------------------------------------------------
- * 気象庁公式震度色（気象庁配色指針 表2-2）。自前の色に
+ * 🌋 気象庁公式震度色（気象庁配色指針 表2-2）。自前の色に
  * 置き換えないこと。
- * ------------------------------------------------------------------
  */
 export const INTENSITY_COLORS: Record<string, string> = Object.freeze({
   '1': '#F2F2FF',
@@ -25,9 +21,7 @@ export const INTENSITY_COLORS: Record<string, string> = Object.freeze({
 });
 
 /**
- * ------------------
- * 震度クラスキーから表示ラベル（5-→5弱など）への対応。凍結済み。
- * ------------------
+ * 🌋 震度クラスキーから表示ラベル（5-→5弱など）への対応。凍結済み。
  */
 export const INTENSITY_LABELS: Record<string, string> = Object.freeze({
   '1': '1',
@@ -46,9 +40,7 @@ const INTENSITY_ALIASES: Record<string, string> = {
   '5強': '5+',
   '6弱': '6-',
   '6強': '6+',
-  // ------------------
-  // p2pアダプタのメタデータで使われるP2P maxScaleコード（10..70）。
-  // ------------------
+  // 💡 p2pアダプタのメタデータで使われるP2P maxScaleコード（10..70）。
   '10': '1',
   '20': '2',
   '30': '3',
@@ -61,26 +53,20 @@ const INTENSITY_ALIASES: Record<string, string> = {
 };
 
 /**
- * ------------------
- * 震度値（"5弱" / "5-" / 50）をクラスキーへ正規化する。
- * ------------------
+ * 🌋 震度値（"5弱" / "5-" / 50）をクラスキーへ正規化する。
  */
 export function normalizeIntensity(value: unknown): string | null {
   if (value === null || value === undefined) return null;
   const v = String(value).trim();
   const key = Object.hasOwn(INTENSITY_ALIASES, v) ? INTENSITY_ALIASES[v]! : v;
-  // ------------------
-  // "constructor" 等を震度クラスと誤認しない。
-  // ------------------
+  // 🌋 "constructor" 等を震度クラスと誤認しない。
   return Object.hasOwn(INTENSITY_LABELS, key) ? key : null;
 }
 
 /**
- * -----------------------------------------------------------------
- * メタデータからの最大震度抽出（ベストエフォート）。出典間で
+ * 🌋 メタデータからの最大震度抽出（ベストエフォート）。出典間で
  * キーが一致していない：p2pはmaxScale、wolfxはmaxIntensity、
  * dmdssはmax_intを使う。
- * -----------------------------------------------------------------
  */
 export function maxIntensityOf(event: {
   metadata?: Record<string, unknown>;
@@ -94,9 +80,7 @@ export function maxIntensityOf(event: {
 }
 
 /**
- * ------------------
- * 震度クラスの弱い順。比較と凡例の並びの正本。
- * ------------------
+ * 🌋 震度クラスの弱い順。比較と凡例の並びの正本。
  */
 export const INTENSITY_ORDER = [
   '1',
@@ -111,11 +95,9 @@ export const INTENSITY_ORDER = [
 ] as const;
 
 /**
- * ------------------------------------------------------------------
- * 分布図の震度色。判別しやすい配色で、通常カードの気象庁
+ * 🌋 分布図の震度色。判別しやすい配色で、通常カードの気象庁
  * 公式色とは別に持つ。
  * 凡例バーと塗り分けで同じ色を使うため混同は起きない。
- * ------------------------------------------------------------------
  */
 export const DISTRIBUTION_COLORS: Record<string, string> = Object.freeze({
   '1': '#9aa5b1',
@@ -130,9 +112,7 @@ export const DISTRIBUTION_COLORS: Record<string, string> = Object.freeze({
 });
 
 /**
- * ------------------
- * 分布図用の震度ラベル。INTENSITY_LABELSと同内容を分布図側で持つ。
- * ------------------
+ * 🌋 分布図用の震度ラベル。INTENSITY_LABELSと同内容を分布図側で持つ。
  */
 export const SCALE_LABEL: Record<string, string> = Object.freeze({
   '1': '1',
@@ -159,9 +139,7 @@ const P2P_CODE_TO_SCALE: Record<number, string> = {
 };
 
 /**
- * ------------------
- * 津波区分（metadata.tsunamiStatus）の日本語表示。
- * ------------------
+ * 🌊 津波区分（metadata.tsunamiStatus）の日本語表示。
  */
 export const TSUNAMI_STATUS_LABEL_JA: Record<string, string> = Object.freeze({
   none: '心配なし',
@@ -173,9 +151,7 @@ export const TSUNAMI_STATUS_LABEL_JA: Record<string, string> = Object.freeze({
 });
 
 /**
- * ------------------
- * metadata.tsunamiStatusの検証済み区分キー。不正値はnull。
- * ------------------
+ * ✅ metadata.tsunamiStatusの検証済み区分キー。不正値はnull。
  */
 export function tsunamiStatusOf(event: {
   metadata?: Record<string, unknown>;
@@ -187,31 +163,23 @@ export function tsunamiStatusOf(event: {
 }
 
 /**
- * ------------------
- * 観測点・細分区域ごとの震度1件分（都道府県・名称・震度クラス）。
- * ------------------
+ * 🌋 観測点・細分区域ごとの震度1件分（都道府県・名称・震度クラス）。
  */
 export interface IntensityPoint {
   pref: string;
   addr: string;
   /**
-   * ------------------
-   * 震度クラスキー（"1".."4","5-","5+","6-","6+","7"）。
-   * ------------------
+   * 🌋 震度クラスキー（"1".."4","5-","5+","6-","6+","7"）。
    */
   scale: string;
   /**
-   * ------------------
-   * trueなら市区町村ではなく気象庁の震度観測地域名。
-   * ------------------
+   * 🌋 trueなら市区町村ではなく気象庁の震度観測地域名。
    */
   isArea: boolean;
 }
 
 /**
- * ------------------
- * メタデータから観測点別震度を検証付きで取り出す。
- * ------------------
+ * 🌋 メタデータから観測点別震度を検証付きで取り出す。
  */
 export function intensityPointsOf(event: {
   metadata?: Record<string, unknown>;
@@ -222,10 +190,8 @@ export function intensityPointsOf(event: {
   for (const item of raw.slice(0, 2000)) {
     if (!item || typeof item !== 'object') continue;
     const rec = item as Record<string, unknown>;
-    // ------------------
-    // 都道府県名・住所は短い地名のはず。長大な文字列は対応付けの
+    // 💡 都道府県名・住所は短い地名のはず。長大な文字列は対応付けの
     // 前方一致走査を重くするだけなので、ここで切り捨てる。
-    // ------------------
     const pref =
       typeof rec.pref === 'string' && rec.pref.length <= 16 ? rec.pref : null;
     const addr =
@@ -243,9 +209,7 @@ export function intensityPointsOf(event: {
 }
 
 /**
- * ------------------
- * 震度別観測地点数（弱い順、0件の階級も含む範囲で返す）。
- * ------------------
+ * 🌋 震度別観測地点数（弱い順、0件の階級も含む範囲で返す）。
  */
 export function intensityCounts(
   points: IntensityPoint[],
@@ -264,9 +228,7 @@ export function intensityCounts(
 }
 
 /**
- * ------------------
- * 各都道府県の最大震度（embedの「各地の最大震度」用）。
- * ------------------
+ * 🌋 各都道府県の最大震度（embedの「各地の最大震度」用）。
  */
 export function maxIntensityByPrefecture(
   points: IntensityPoint[],
@@ -285,10 +247,8 @@ export function maxIntensityByPrefecture(
   return (
     [...best.entries()]
       .map(([pref, scale]) => ({pref, scale}))
-      // ------------------
-      // 同震度は都道府県名順に固定し、観測点の到着順で Embed の
+      // 🌋 同震度は都道府県名順に固定し、観測点の到着順で Embed の
       // 並びが変わらないようにする（決定的な出力）。
-      // ------------------
       .sort(
         (a, b) =>
           INTENSITY_ORDER.indexOf(b.scale as (typeof INTENSITY_ORDER)[number]) -

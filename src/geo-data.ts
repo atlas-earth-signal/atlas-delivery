@@ -1,11 +1,8 @@
 /*
- * ------------------
- * 海岸線データ（Natural Earth）
- * ------------------
+ * 💡 海岸線データ（Natural Earth）
  */
 /**
- * ------------------------------------------------------------------
- * 速報画像の地図インセット用の世界海岸線データ。日本の都道府県
+ * 🗺️ 速報画像の地図インセット用の世界海岸線データ。日本の都道府県
  * 形状は依存パッケージからここで再エクスポートする。
  *
  * 出典：Natural Earth（https://www.naturalearthdata.com）、パブリック
@@ -13,16 +10,13 @@
  * 省略）、Douglas-Peucker簡略化（tol 0.16 deg）、座標は
  * 0.001 degに量子化しデルタ符号化。再生成は
  * scripts/build-geo-data.py。概略の参照地理情報のみ。
- * ------------------------------------------------------------------
  */
 import { decodeRings } from "@atlas-earth-signal/earth-signal-core";
 export { JP_PREFECTURES, japanPrefectures, decodeRings } from "@atlas-earth-signal/earth-signal-core";
 export type { PrefectureShape } from "@atlas-earth-signal/earth-signal-core";
 
 /**
- * ------------------
- * 世界の国境輪郭（概観インセット）、デルタ符号化リング。
- * ------------------
+ * 💡 世界の国境輪郭（概観インセット）、デルタ符号化リング。
  */
 export const WORLD_RINGS: string[] = [
   "31288,-22402,-1923,208,-339,397,-1012,243,-345,490,31,533,-419,52,-103,378,-1010,563,-909,1744,1762,-164,911,1062,828,364,153,544,817,343,666,2,42,-352,798,-29,1712,-688,45,-1648,-293,-581,293,-1044,-501,-675,-62,-637,-1142,-1105",
@@ -215,11 +209,9 @@ export const WORLD_RINGS: string[] = [
 let worldCache: [number, number][][] | null = null;
 
 /**
- * ------------------------------------------------------------------
- * 世界海岸線リング（復号結果を共有）。一覧自体は凍結し、
+ * 🖼️ 世界海岸線リング（復号結果を共有）。一覧自体は凍結し、
  * 呼び出し側の変更で以降の描画を汚染できないようにする。
  * リング・頂点は読み取り専用として扱う（凍結すると描画が遅くなる）。
- * ------------------------------------------------------------------
  */
 export function worldRings(): [number, number][][] {
   worldCache ??= Object.freeze(
@@ -229,9 +221,7 @@ export function worldRings(): [number, number][][] {
 }
 
 /**
- * ------------------
- * インセットラベル用の日本の主要都市（公知の地理的事実）。
- * ------------------
+ * 💡 インセットラベル用の日本の主要都市（公知の地理的事実）。
  */
 export const JP_CITIES: readonly { name: string; lon: number; lat: number }[] = Object.freeze([
   { name: "札幌", lon: 141.35, lat: 43.06 }, { name: "旭川", lon: 142.36, lat: 43.77 },

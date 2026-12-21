@@ -19,18 +19,14 @@ import {
 } from './card-content.ts';
 
 /**
- * ------------------------------------------------------------------
- * 速報カードの地図インセット描画（国内は市区町村ポリゴン基盤、
+ * 🗺️ 速報カードの地図インセット描画（国内は市区町村ポリゴン基盤、
  * 海外は Natural Earth 海岸線）。image.ts から分離。
- * ------------------------------------------------------------------
  */
 
-// ------------------
-// 沖縄・伊豆諸島・小笠原も国内地図の対象に含める。東端は
+// 🌋 沖縄・伊豆諸島・小笠原も国内地図の対象に含める。東端は
 // 北海道東方沖・千島海溝側の震源（東経147度付近）まで広げる。
 // ここが狭いと国内の大地震が海外扱いになり、通常カードの
 // 地図が世界表示へ落ちて震源周辺が読めなくなる。
-// ------------------
 export const JP_BOX = {
   lonMin: 122.5,
   lonMax: 150.5,
@@ -46,9 +42,7 @@ interface MapView {
   centerLon: number;
   centerLat: number;
   /**
-   * ------------------
-   * 緯度1度あたりのピクセル数。
-   * ------------------
+   * 🗺️ 緯度1度あたりのピクセル数。
    */
   scale: number;
 }
@@ -67,9 +61,7 @@ function ringPath(
   ring: [number, number][],
   thinPx = 1.3,
 ): string {
-  // ------------------
-  // ビューの完全に外にあるリングを飛ばす（安価なbbox除去）。
-  // ------------------
+  // 💡 ビューの完全に外にあるリングを飛ばす（安価なbbox除去）。
   let minLon = 999;
   let maxLon = -999;
   let minLat = 999;
@@ -94,9 +86,7 @@ function ringPath(
   let lastY = -999;
   for (let i = 0; i < ring.length; i++) {
     const [px, py] = project(view, ring[i]![0], ring[i]![1]);
-    // ------------------
-    // サブピクセル点を間引く：SVGを小さく、ラスタライズを速く保つ。
-    // ------------------
+    // 🖼️ サブピクセル点を間引く：SVGを小さく、ラスタライズを速く保つ。
     if (
       i > 0 &&
       i < ring.length - 1 &&
@@ -104,10 +94,8 @@ function ringPath(
       Math.abs(py - lastY) < thinPx
     )
       continue;
-    // ------------------
-    // 日付変更線を跨いだ頂点は反対端へ飛ぶ。画面を横切る線を
+    // 📁 日付変更線を跨いだ頂点は反対端へ飛ぶ。画面を横切る線を
     // 引かず、新しいサブパスとして始める。
-    // ------------------
     const jump = d && Math.abs(px - lastX) > view.w / 2;
     d += `${d && !jump ? 'L' : 'M'}${Math.round(px)},${Math.round(py)}`;
     lastX = px;
@@ -136,17 +124,13 @@ function landPaths(
 }
 
 /**
- * ------------------
- * 出典が提供する場合のメタデータからの地域別震度。
- * ------------------
+ * 🌋 出典が提供する場合のメタデータからの地域別震度。
  */
 export function intensityAreasOf(event: EventCardInput): Map<string, string> {
   const out = new Map<string, string>();
   const raw = event.metadata?.intensityAreas;
   if (!Array.isArray(raw)) return out;
-  // ------------------
-  // 都道府県は47件しかない。長大な配列は頭打ちにする。
-  // ------------------
+  // 💡 都道府県は47件しかない。長大な配列は頭打ちにする。
   for (const item of raw.slice(0, 200)) {
     if (!item || typeof item !== 'object') continue;
     const rec = item as Record<string, unknown>;
@@ -158,9 +142,7 @@ export function intensityAreasOf(event: EventCardInput): Map<string, string> {
           : null;
     const scale = normalizeIntensity(rec.scale ?? rec.intensity);
     if (!name || !scale) continue;
-    // ------------------
-    // 同じ都道府県が複数あれば強い方を採る（上書きで弱くしない）。
-    // ------------------
+    // 💡 同じ都道府県が複数あれば強い方を採る（上書きで弱くしない）。
     const current = out.get(name);
     if (
       !current ||
@@ -174,25 +156,19 @@ export function intensityAreasOf(event: EventCardInput): Map<string, string> {
 }
 
 /**
- * --------------------------------------------------------------
- * 地図で強調する都道府県：地域テキストに名指しされたもの
+ * 🌋 地図で強調する都道府県：地域テキストに名指しされたもの
  * （岩手県・宮城県・福島県 → 3県）と震源を含む都道府県。
  * 強調は斜線パターン+太い輪郭であり、決して震度色ではないため、
  * 観測された揺れと誤読できない。
- * --------------------------------------------------------------
  */
 export function highlightedPrefectures(event: EventCardInput): string[] {
   const out = new Set<string>();
   const region = cleanText(event.region);
-  // ------------------
-  // 「全国」は特定県の強調ではない。座標（代表点）が置かれた
+  // 🗺️ 「全国」は特定県の強調ではない。座標（代表点）が置かれた
   // 都道府県だけを塗ると対象範囲を誤読させるため、強調しない。
-  // ------------------
   const nationwide = region.includes('全国');
   if (!nationwide) {
-    // ------------------
-    // 地域リストを区切り、各要素の先頭で都道府県を判定する。
-    // ------------------
+    // ✅ 地域リストを区切り、各要素の先頭で都道府県を判定する。
     const segments = region
       .split(/[・、,／/]/)
       .map(x => x.trim())
@@ -203,11 +179,9 @@ export function highlightedPrefectures(event: EventCardInput): string[] {
         out.add(pref.name);
         continue;
       }
-      // ------------------
-      // 「大阪市」「京都市」「東京23区」のような接尾辞なし表記も
+      // ✅ 「大阪市」「京都市」「東京23区」のような接尾辞なし表記も
       // 拾う。ただし「東京都」が京都府に誤判定されないよう、
       // 要素の先頭一致で判定し、東京の要素は京都の対象から外す。
-      // ------------------
       if (
         short.length >= 2 &&
         segments.some(
@@ -223,9 +197,7 @@ export function highlightedPrefectures(event: EventCardInput): string[] {
   const lat = finiteNumber(event.latitude);
   const lon = finiteNumber(event.longitude);
   if (!nationwide && lat !== null && lon !== null) {
-    // ------------------
-    // 判定も描画と同じ市区町村ポリゴンで行う。
-    // ------------------
+    // 🖼️ 判定も描画と同じ市区町村ポリゴンで行う。
     const pref = prefectureAtPoint(lon, lat);
     if (pref) out.add(pref);
   }
@@ -267,9 +239,7 @@ function overlaps(a: BBox, b: BBox, pad = 4): boolean {
 }
 
 function scaleBar(view: MapView): {svg: string; bbox: BBox} {
-  // ------------------
-  // 緯度1度 ≈ 111 km。
-  // ------------------
+  // 🗺️ 緯度1度 ≈ 111 km。
   const kmPerPx = 111 / view.scale;
   const target = kmPerPx * 110;
   const nice =
@@ -298,10 +268,8 @@ function northArrow(x: number, y: number): string {
 }
 
 /**
- * ----------------------------------------------------------------
- * 地図下の凡例帯（実寸、地図枠の外）：対象地域の斜線見本、
+ * 🌋 地図下の凡例帯（実寸、地図枠の外）：対象地域の斜線見本、
  * 震源マーカー、気象庁震度尺度。
- * ----------------------------------------------------------------
  */
 function mapLegend(
   event: EventCardInput,
@@ -330,10 +298,8 @@ function mapLegend(
     `<text x="${cx + 30}" y="${y + 21}" font-size="19" font-weight="bold" fill="#d7e3f2">${markerLabel}</text>`,
   );
   if (inJapan && maxIntensityOf(event)) {
-    // ------------------
-    // 2行目：他の凡例項目の隣に押し込まず、読めるセル幅で
+    // 🌦️ 2行目：他の凡例項目の隣に押し込まず、読めるセル幅で
     // 気象庁尺度全体を表示する。
-    // ------------------
     const keys = ['1', '2', '3', '4', '5-', '5+', '6-', '6+', '7'];
     const ly = y + 38;
     const cellW = Math.floor((w - 52) / keys.length);
@@ -355,9 +321,7 @@ function mapLegend(
   return parts.join('');
 }
 
-// ------------------
-// 概観図の陸地パスは配置ごとに不変のためキャッシュする。
-// ------------------
+// ⚡ 概観図の陸地パスは配置ごとに不変のためキャッシュする。
 const overviewLandCache = new Map<string, string>();
 
 function overviewSvg(
@@ -386,27 +350,21 @@ function overviewSvg(
       'stroke="#ffffff" stroke-width="2.5"/>',
   ];
   if (inJapan) {
-    // ------------------
-    // 概観図も主地図と同じ市区町村ポリゴンで描く（1本のパスに
+    // 🗺️ 概観図も主地図と同じ市区町村ポリゴンで描く（1本のパスに
     // 束ねる）。別出典の都道府県形状を混ぜると、主地図と
     // 概観図で海岸線の形が食い違って見える。
-    // ------------------
     const cacheKey = `${x},${y},${w},${h}`;
     let d = overviewLandCache.get(cacheKey) ?? '';
     if (!d) {
       for (const shape of japanMunicipalityShapes()) {
-        // ------------------
-        // 概観図の縮尺で1.5px未満の断片は描いても潰れるため省く。
-        // ------------------
+        // 💡 概観図の縮尺で1.5px未満の断片は描いても潰れるため省く。
         const [bx0, by1] = project(view, shape.bbox[0], shape.bbox[3]);
         const [bx1, by0] = project(view, shape.bbox[2], shape.bbox[1]);
         if (bx1 - bx0 < 1.5 && by0 - by1 < 1.5) continue;
         for (const ring of shape.rings) d += ringPath(view, ring, 2);
       }
-      // ------------------
-      // 配置サイズの種類だけ増えるキャッシュ。呼び出し側が
+      // ⚡ 配置サイズの種類だけ増えるキャッシュ。呼び出し側が
       // サイズを変え続けても際限なく溜まらないよう上限を付ける。
-      // ------------------
       if (overviewLandCache.size >= 8) {
         overviewLandCache.delete(overviewLandCache.keys().next().value!);
       }
@@ -421,16 +379,12 @@ function overviewSvg(
   } else {
     parts.push(landPaths(view, worldRings(), '#f4f1e6', '#9db3c6', 0.6));
   }
-  // ------------------
-  // メインビューのフットプリント。
-  // ------------------
+  // 💡 メインビューのフットプリント。
   const halfLat = main.h / 2 / main.scale;
   const halfLon =
     main.w / 2 / (main.scale * Math.cos((main.centerLat * Math.PI) / 180));
-  // ------------------
-  // ラップされていないフットプリント端（project()は経度をラップし、
+  // 🗺️ ラップされていないフットプリント端（project()は経度をラップし、
   // 日付変更線を跨いでrectが反転してしまう）。
-  // ------------------
   const [fcx, fcy] = project(view, main.centerLon, main.centerLat);
   const fx0 = fcx - halfLon * scale * cosLat;
   const fx1 = fcx + halfLon * scale * cosLat;
@@ -438,11 +392,9 @@ function overviewSvg(
   const fy1 = fcy + halfLat * scale;
   const clampX = (v: number) => Math.min(x + w, Math.max(x, v));
   const clampY = (v: number) => Math.min(y + h, Math.max(y, v));
-  // ------------------
-  // 日付変更線近くではフットプリントが概観端を跨ぐ：端で切り取られた
+  // 🖼️ 日付変更線近くではフットプリントが概観端を跨ぐ：端で切り取られた
   // 細片ではなく両半分が見えるよう、世界幅1つ分ずらして
   // 再描画する。
-  // ------------------
   const worldW = 360 * cosLat * scale;
   for (const shift of [0, -worldW, worldW]) {
     const rx0 = fx0 + shift;
@@ -456,17 +408,13 @@ function overviewSvg(
     );
   }
   const [rawCx, rawCy] = project(view, lon, lat);
-  // ------------------
-  // 極・日付変更線近くの点は概観図の枠内へクランプする。
-  // ------------------
+  // 💡 極・日付変更線近くの点は概観図の枠内へクランプする。
   const cx = Math.min(x + w - 5, Math.max(x + 5, rawCx));
   const cy = Math.min(y + h - 5, Math.max(y + 5, rawCy));
   parts.push(
     `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4" fill="#c0392b" ` +
       'stroke="#ffffff" stroke-width="1.2"/>',
-    // ------------------
-    // ラベル帯は文字が収まる最小幅にし、概観図を覆いすぎない。
-    // ------------------
+    // 💡 ラベル帯は文字が収まる最小幅にし、概観図を覆いすぎない。
     `<rect x="${x + 5}" y="${y + 5}" width="128" height="46" rx="5" ` +
       'fill="#ffffff" fill-opacity="0.88"/>',
     `<text x="${x + 11}" y="${y + 25}" font-size="16" font-weight="bold" ` +
@@ -478,9 +426,7 @@ function overviewSvg(
 }
 
 /**
- * ------------------
- * 速報カード右側の地図インセットSVG断片。座標はカード内の配置矩形。
- * ------------------
+ * 🗺️ 速報カード右側の地図インセットSVG断片。座標はカード内の配置矩形。
  */
 export function mapSvg(
   event: EventCardInput,
@@ -491,23 +437,17 @@ export function mapSvg(
   w: number,
   h: number,
 ): string {
-  // ------------------
-  // 国内地図として描く判定は概観図の範囲（JP_BOX）より広い
+  // 🌋 国内地図として描く判定は概観図の範囲（JP_BOX）より広い
   // 日本周辺の海溝帯。千島・カムチャツカ沖や南鳥島付近の
   // EEW・津波が世界表示へ落ちて震源周辺が読めなくなっていた。
   // 概観図のマーカーは枠端へクランプされる。
-  // ------------------
   const inJapan = lon >= 120 && lon <= 162 && lat >= 18 && lat <= 56;
-  // ------------------
-  // 震源中心のズームインセット：日本では緯度約4.8度（近く、
+  // 🌋 震源中心のズームインセット：日本では緯度約4.8度（近く、
   // 対象都道府県が枠を満たす）、海外ではより広く。
-  // ------------------
   const latSpan = inJapan ? 4.8 : 30;
-  // ------------------
-  // 極近くの中心緯度では cos がほぼ0になり、経度方向が潰れて
+  // 🗺️ 極近くの中心緯度では cos がほぼ0になり、経度方向が潰れて
   // 空白地図になる。中心を±70度へ寄せ、マーカーは枠端へ
   // クランプして方向だけ示す（概観図の赤枠も枠内に収まる）。
-  // ------------------
   const centerLat = Math.max(-70, Math.min(70, lat));
   const view: MapView = {
     x,
@@ -533,9 +473,7 @@ export function mapSvg(
     `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" fill="#cfe2f2"/>`,
     `<g clip-path="url(#${clipId})">`,
   ];
-  // ------------------
-  // 緯度/経度グリッド。
-  // ------------------
+  // 🗺️ 緯度/経度グリッド。
   const gridStep = inJapan ? 1 : 10;
   const halfLonDeg = Math.min(
     180,
@@ -576,22 +514,16 @@ export function mapSvg(
   const overviewBox: BBox = {x: x + 10, y: y + h - oh - 10, w: ow, h: oh};
   const bar = scaleBar(view);
   const reserved: BBox[] = [
-    // ------------------
-    // 地図タイトルのピル
-    // ------------------
+    // 🗺️ 地図タイトルのピル
     {x: x + 10, y: y + 10, w: 150, h: 36},
-    // ------------------
-    // 方位矢印
-    // ------------------
+    // 💡 方位矢印
     {x: x + w - 54, y: y + 6, w: 48, h: 68},
     overviewBox,
     bar.bbox,
   ];
 
-  // ------------------
-  // 引き出し線付き震源ラベルピル。他のラベルより先に配置し、
+  // 🌋 引き出し線付き震源ラベルピル。他のラベルより先に配置し、
   // その空間を勝ち取る。
-  // ------------------
   const rawLabel =
     summarizeRegion(event.region) ||
     (event.kind === 'quake' || event.kind === 'eew' ? '震源' : '発生地点');
@@ -624,14 +556,12 @@ export function mapSvg(
 
   if (inJapan) {
     const areas = intensityAreasOf(event);
-    // ------------------
-    // 基盤・塗り・強調は震度分布図と同じ市区町村ポリゴンで描く。
+    // 🌋 基盤・塗り・強調は震度分布図と同じ市区町村ポリゴンで描く。
     // 別出典の都道府県ポリゴンを重ねると輪郭が数pxずれて
     // 二重線・白い隙間になるため、県境・海岸線も市区町村
     // ポリゴンから導出した辺だけを描く。個別簡略化で隣接
     // ポリゴン間に生じる1px前後の隙間は、塗りと同色の太めの
     // 輪郭線で閉じる（斜線強調は下地色で閉じる）。
-    // ------------------
     const viewLonHalf =
       w / 2 / (view.scale * Math.cos((view.centerLat * Math.PI) / 180));
     const viewLatHalf = h / 2 / view.scale;
@@ -647,11 +577,9 @@ export function mapSvg(
       if (scale) return INTENSITY_COLORS[scale]!;
       return highlight.has(pref) ? 'url(#atlas-target-hatch)' : null;
     };
-    // ------------------
-    // 塗りは色ごとに1本のパスへ束ね、点は2px間引きする。
+    // 🖼️ 塗りは色ごとに1本のパスへ束ね、点は2px間引きする。
     // 市区町村ごとに描くとSVGが数百KBに膨らみ、配信・描画の
     // 両方で重くなるため（輪郭の一致は頂点列が同じなので保たれる）。
-    // ------------------
     const fillGroups = new Map<string, [number, number][][]>();
     for (const shape of inView) {
       const fill = fillOf(shape.pref) ?? '#f7f4ea';
@@ -659,9 +587,7 @@ export function mapSvg(
       group.push(...shape.rings);
       fillGroups.set(fill, group);
     }
-    // ------------------
-    // 基盤を先に、強調・震度塗りを後に描く。
-    // ------------------
+    // 🌋 基盤を先に、強調・震度塗りを後に描く。
     const orderedFills = [...fillGroups.entries()].sort(
       (a, b) => (a[0] === '#f7f4ea' ? 0 : 1) - (b[0] === '#f7f4ea' ? 0 : 1),
     );
@@ -669,10 +595,8 @@ export function mapSvg(
       const gapStroke = fill.startsWith('url(') ? '#fde3c2' : fill;
       parts.push(landPaths(view, rings, fill, gapStroke, 1.6, undefined, 2));
     }
-    // ------------------
-    // 市区町村境の細線は塗り・強調の内側だけに引く。基盤側は
+    // 🖼️ 市区町村境の細線は塗り・強調の内側だけに引く。基盤側は
     // この縮尺では潰れて見えず、SVG容量だけを増やすため。
-    // ------------------
     const filledRings: [number, number][][] = [];
     for (const shape of inView) {
       if (fillOf(shape.pref)) filledRings.push(...shape.rings);
@@ -680,10 +604,8 @@ export function mapSvg(
     if (filledRings.length) {
       parts.push(landPaths(view, filledRings, 'none', '#ffffff', 0.5, 0.5, 2));
     }
-    // ------------------
-    // 都道府県境・海岸線は導出辺だけを描くため塗りの輪郭と
+    // 💡 都道府県境・海岸線は導出辺だけを描くため塗りの輪郭と
     // 完全に一致する。強調都道府県の境界は太い橙線にする。
-    // ------------------
     let borderPath = '';
     let highlightBorderPath = '';
     for (const segment of prefectureBorderSegmentsIn(
@@ -696,9 +618,7 @@ export function mapSvg(
       const [tx, ty] = segment.to;
       const [x1, y1] = project(view, fx, fy);
       const [x2, y2] = project(view, tx, ty);
-      // ------------------
-      // サブピクセルの辺は描いても見えないため省く。
-      // ------------------
+      // 💡 サブピクセルの辺は描いても見えないため省く。
       if (Math.hypot(x2 - x1, y2 - y1) < 1.2) continue;
       const d =
         `M${Math.round(x1)},${Math.round(y1)}` +
@@ -724,10 +644,8 @@ export function mapSvg(
           'stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>',
       );
     }
-    // ------------------
-    // 都道府県ラベル：近い順、間引き、全予約領域との衝突チェック
+    // ✅ 都道府県ラベル：近い順、間引き、全予約領域との衝突チェック
     // （山梨がスケールバー/凡例と衝突しないようにする）。
-    // ------------------
     const placed: BBox[] = [...reserved];
     const prefCandidates = japanPrefectures()
       .map(pref => ({pref, px: project(view, pref.label[0], pref.label[1])}))
@@ -771,9 +689,7 @@ export function mapSvg(
           `paint-order="stroke" stroke-linejoin="round">${escapeXml(short)}</text>`,
       );
     }
-    // ------------------
-    // 都市の点+ラベル、近い順、最大4件。
-    // ------------------
+    // 💡 都市の点+ラベル、近い順、最大4件。
     const cities = JP_CITIES.map(c => ({...c, px: project(view, c.lon, c.lat)}))
       .filter(c => Math.abs(c.lon - lon) < 3.4 && Math.abs(c.lat - lat) < 2.8)
       .sort(
@@ -813,11 +729,9 @@ export function mapSvg(
       );
     }
   } else {
-    // ------------------
-    // 海外地図は世界海岸線だけを描く。日本の都道府県形状を
+    // 🗺️ 海外地図は世界海岸線だけを描く。日本の都道府県形状を
     // 重ねると、簡略化の違う海岸線が二重になってずれて見える
     // ため、方向把握は概観図と発生地点ラベルで担う。
-    // ------------------
     parts.push(landPaths(view, worldRings(), '#f7f4ea', '#7d94ab', 1.1));
   }
   parts.push(epicentreMarker(mx, my, 17));
@@ -837,9 +751,7 @@ export function mapSvg(
     );
   }
   parts.push('</g>');
-  // ------------------
-  // 枠+オーバーレイ（ラベルが読めるようクリップの外）。
-  // ------------------
+  // 💡 枠+オーバーレイ（ラベルが読めるようクリップの外）。
   const mapTitle = inJapan
     ? event.kind === 'quake' || event.kind === 'eew'
       ? '震源周辺'
@@ -856,22 +768,16 @@ export function mapSvg(
     bar.svg,
     overviewSvg(lat, lon, inJapan, view, overviewBox.x, overviewBox.y, ow, oh),
   );
-  // ------------------
-  // 地図枠下の凡例、実寸で。
-  // ------------------
+  // 🗺️ 地図枠下の凡例、実寸で。
   parts.push(mapLegend(event, x, y + h + 12, w, highlight.size > 0, inJapan));
   return parts.join('');
 }
 
 /**
- * ------------------
- * 背景色に対してコントラスト比の高い文字色（濃色か白）を選ぶ。
- * ------------------
+ * 💡 背景色に対してコントラスト比の高い文字色（濃色か白）を選ぶ。
  */
 export function textColorOn(hex: string): string {
-  // ------------------
-  // 不正な色文字列でも描画を落とさない。
-  // ------------------
+  // 🖼️ 不正な色文字列でも描画を落とさない。
   if (!/^#[0-9a-f]{6}$/i.test(hex)) return '#111111';
   const channel = (i: number) => {
     const v = parseInt(hex.slice(i, i + 2), 16) / 255;

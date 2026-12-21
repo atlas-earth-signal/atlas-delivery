@@ -7,15 +7,13 @@ import {
 import {INTENSITY_ORDER, type IntensityPoint} from './intensity.ts';
 
 /**
- * ------------------------------------------------------------------
- * 市区町村ポリゴン基盤：復号・索引・点内包判定・細分区域割り当て・
+ * 🌋 市区町村ポリゴン基盤：復号・索引・点内包判定・細分区域割り当て・
  * 都道府県境導出。震度分布図と通常カードの地図で同じ基盤を使い、
  * 塗り・強調・県境・海岸線の輪郭を全種別で一致させる。
  * 静的データ（municipality-data / region-data）の読み取り専用層。
  *
  * 復号結果と導出結果はプロセス内で共有されるため、すべて凍結して
  * 返す。呼び出し側の変更で以降の判定・描画を汚染できない。
- * ------------------------------------------------------------------
  */
 
 export interface DecodedMunicipality {
@@ -23,32 +21,24 @@ export interface DecodedMunicipality {
   name: string;
   ward: string;
   /**
-   * ------------------
-   * 属する細分区域名（割り当てが無ければnull）。
-   * ------------------
+   * 💡 属する細分区域名（割り当てが無ければnull）。
    */
   region: string | null;
   rings: [number, number][][];
   /**
-   * ------------------
-   * リングごとのbbox（点内包判定の早期除外用）。
-   * ------------------
+   * ✅ リングごとのbbox（点内包判定の早期除外用）。
    */
   ringBboxes: [number, number, number, number][];
   bbox: [number, number, number, number];
   centroid: [number, number];
   /**
-   * ------------------
-   * 最大リングの面積（度^2、代表点の重み付け用）。
-   * ------------------
+   * 💡 最大リングの面積（度^2、代表点の重み付け用）。
    */
   area: number;
 }
 
 /**
- * ------------------
- * 割り当て表（2文字36進数）を区域添字へ復号する。
- * ------------------
+ * 💡 割り当て表（2文字36進数）を区域添字へ復号する。
  */
 function regionIndexAt(index: number): number {
   const pair = MUNICIPALITY_REGION_PACKED.slice(index * 2, index * 2 + 2);
@@ -58,10 +48,8 @@ function regionIndexAt(index: number): number {
 }
 
 /**
- * ------------------------------------------------------------------
- * 点がリング集合（偶奇規則）の内側にあるか。リングbboxで
+ * 💡 点がリング集合（偶奇規則）の内側にあるか。リングbboxで
  * 関係ないリングを飛ばす（島嶼を多く持つ市区町村で効く）。
- * ------------------------------------------------------------------
  */
 export function pointInRings(
   lon: number,
@@ -95,27 +83,19 @@ export function pointInRings(
 interface MunicipalityBase {
   all: DecodedMunicipality[];
   /**
-   * ------------------
-   * "都道府県|市区町村名(+区名)" の完全一致索引。
-   * ------------------
+   * 💡 "都道府県|市区町村名(+区名)" の完全一致索引。
    */
   byName: Map<string, DecodedMunicipality[]>;
   /**
-   * ------------------
-   * 都道府県ごとの前方一致候補（長い順）。
-   * ------------------
+   * 💡 都道府県ごとの前方一致候補（長い順）。
    */
   prefixByPref: Map<string, {candidate: string; muni: DecodedMunicipality}[]>;
   /**
-   * ------------------
-   * 細分区域ごとの構成市区町村。
-   * ------------------
+   * 💡 細分区域ごとの構成市区町村。
    */
   byRegion: Map<string, DecodedMunicipality[]>;
   /**
-   * ------------------
-   * 0.2度格子の空間索引（点→都道府県判定用）。
-   * ------------------
+   * ✅ 0.2度格子の空間索引（点→都道府県判定用）。
    */
   grid: Map<string, DecodedMunicipality[]>;
 }
@@ -151,9 +131,7 @@ function base(): MunicipalityBase {
       if (rMaxLon > maxLon) maxLon = rMaxLon;
       if (rMinLat < minLat) minLat = rMinLat;
       if (rMaxLat > maxLat) maxLat = rMaxLat;
-      // ------------------
-      // 最大リングの重心を代表点にする。
-      // ------------------
+      // 💡 最大リングの重心を代表点にする。
       let a = 0;
       let x = 0;
       let y = 0;
@@ -172,12 +150,10 @@ function base(): MunicipalityBase {
       }
     }
     const regionIndex = regionIndexAt(index);
-    // ------------------
-    // リング・頂点配列そのものは凍結しない：凍結した配列への
+    // 🖼️ リング・頂点配列そのものは凍結しない：凍結した配列への
     // アクセスが描画・内包判定を大きく遅くするため（実測で
     // 県境導出が10倍超）。外側のオブジェクトと一覧だけを凍結し、
     // リングは読み取り専用として扱う約束にする。
-    // ------------------
     return Object.freeze({
       pref: shape.pref,
       name: shape.name,
@@ -217,11 +193,9 @@ function base(): MunicipalityBase {
   for (const muni of all) {
     push(byName, `${muni.pref}|${muni.name}`, muni);
     if (muni.ward) push(byName, `${muni.pref}|${muni.name}${muni.ward}`, muni);
-    // ------------------
-    // 前方一致候補：市区町村名、政令指定都市の市名+区名と
+    // 💡 前方一致候補：市区町村名、政令指定都市の市名+区名と
     // 市名を省いた形（「熊本中央区」）。長い順に並べておくと
     // 対応付けは最初に一致した長さで打ち切れる。
-    // ------------------
     const candidates = [muni.name];
     if (muni.ward) {
       candidates.push(`${muni.name}${muni.ward}`);
@@ -259,20 +233,16 @@ function base(): MunicipalityBase {
 }
 
 /**
- * ------------------
- * 全市区町村（凍結済み、内部・描画用）。
- * ------------------
+ * 🖼️ 全市区町村（凍結済み、内部・描画用）。
  */
 export function municipalities(): DecodedMunicipality[] {
   return base().all;
 }
 
 /**
- * ------------------------------------------------------------------
- * 市区町村断片ごとの細分区域割り当て（QA・検証用）。
+ * 🧪 市区町村断片ごとの細分区域割り当て（QA・検証用）。
  * 割り当て表の誤り（県境沿いの誤割り当て・未割り当て断片）を
  * テストで全数点検するために公開する。
- * ------------------------------------------------------------------
  */
 export function municipalityRegions(): {
   pref: string;
@@ -289,13 +259,11 @@ export function municipalityRegions(): {
 }
 
 /**
- * ------------------------------------------------------------------
- * 市区町村ポリゴン（都道府県名・リング・bbox）の公開用ビュー。
+ * 🌋 市区町村ポリゴン（都道府県名・リング・bbox）の公開用ビュー。
  * 通常カードの地図も震度分布図と同じ基盤で描くため、
  * 塗り・強調・県境・海岸線の輪郭が全種別で一致する。
  * 別出典の都道府県ポリゴンを重ねると輪郭が数pxずれるため、
  * 国内地図ではこちらだけを使う。
- * ------------------------------------------------------------------
  */
 export interface JapanMunicipalityShape {
   pref: string;
@@ -306,9 +274,7 @@ export interface JapanMunicipalityShape {
 let municipalityShapeCache: JapanMunicipalityShape[] | null = null;
 
 /**
- * ------------------
- * 全国市区町村ポリゴン（凍結・キャッシュ済み）。陸地と県境の描画基盤。
- * ------------------
+ * 🖼️ 全国市区町村ポリゴン（凍結・キャッシュ済み）。陸地と県境の描画基盤。
  */
 export function japanMunicipalityShapes(): JapanMunicipalityShape[] {
   municipalityShapeCache ??= Object.freeze(
@@ -320,12 +286,10 @@ export function japanMunicipalityShapes(): JapanMunicipalityShape[] {
 }
 
 /**
- * ------------------------------------------------------------------
- * 経緯度を含む都道府県名（市区町村ポリゴンで判定）。
+ * 🗺️ 経緯度を含む都道府県名（市区町村ポリゴンで判定）。
  * 海上・国外ではnull。対象地域強調の判定を描画基盤と同じ
  * ポリゴンで行い、強調と輪郭が食い違わないようにする。
  * 空間索引で候補を絞るため、毎描画でも安い。
- * ------------------------------------------------------------------
  */
 export function prefectureAtPoint(lon: number, lat: number): string | null {
   if (!Number.isFinite(lon) || !Number.isFinite(lat)) return null;
@@ -349,17 +313,13 @@ export function prefectureAtPoint(lon: number, lat: number): string | null {
 }
 
 /*
- * ------------------
- * 範囲内陸地による都道府県判定
- * ------------------
+ * ✅ 範囲内陸地による都道府県判定
  */
 
 /**
- * ------------------------------------------------------------------
- * リングを経緯度bboxで切り取り、残った部分の面積（度^2）を返す。
+ * 🗺️ リングを経緯度bboxで切り取り、残った部分の面積（度^2）を返す。
  * Sutherland–Hodgman法で4辺へ順に切り取るため、範囲の縁を
  * またぐ島嶼・沿岸も、範囲内にある分だけを数える。
- * ------------------------------------------------------------------
  */
 function clippedRingArea(
   ring: [number, number][],
@@ -433,8 +393,7 @@ function clippedRingArea(
 }
 
 /**
- * ------------------------------------------------------------------
- * 経緯度bbox内にある陸地が最も広い都道府県名（市区町村
+ * 🗺️ 経緯度bbox内にある陸地が最も広い都道府県名（市区町村
  * ポリゴンで判定）。中心が海上のタイルでも、範囲内に島嶼や
  * 沿岸があればその都道府県へ帰属できる。範囲内に陸地が
  * 無ければnullを返し、都道府県を捏造しない。
@@ -444,7 +403,6 @@ function clippedRingArea(
  * 市区町村と同じ都道府県に囲まれるため、最大の都道府県の
  * 選択は実質的に変わらない。同面積では市区町村データの
  * 並びで先の都道府県を採り、結果を決定的にする。
- * ------------------------------------------------------------------
  */
 export function prefectureWithinBounds(
   minLon: number,
@@ -504,13 +462,11 @@ export function prefectureWithinBounds(
 const representativeCache = new Map<string, [number, number] | null>();
 
 /**
- * ------------------------------------------------------------------
- * 細分区域バッジの代表点（経緯度）。構成市区町村の面積加重
+ * 🗺️ 細分区域バッジの代表点（経緯度）。構成市区町村の面積加重
  * 重心を、その区域内の市区町村重心のうち最も近いものへ寄せる。
  * 単純平均は島嶼・沿岸・細長い区域で海や隣区域へ出るため
  * 使わない（188区域中30区域で区域外に出ていた）。
  * 結果は区域ごとに不変のためキャッシュする。
- * ------------------------------------------------------------------
  */
 export function regionRepresentativePoint(
   region: string,
@@ -525,11 +481,9 @@ export function regionRepresentativePoint(
       shapes.reduce((sum, m) => sum + m.centroid[0] * m.area, 0) / totalArea;
     const wy =
       shapes.reduce((sum, m) => sum + m.centroid[1] * m.area, 0) / totalArea;
-    // ------------------
-    // 重心が自ポリゴン内にある市区町村を優先して寄せる。
+    // 🖼️ 重心が自ポリゴン内にある市区町村を優先して寄せる。
     // 内包判定はここで初めて必要になるため、復号時には行わない
     // （全2374件の判定が初回描画を重くしていた）。
-    // ------------------
     const pool = shapes.filter(m =>
       pointInRings(m.centroid[0], m.centroid[1], m.rings, m.ringBboxes),
     );
@@ -553,12 +507,10 @@ export function regionRepresentativePoint(
 }
 
 /**
- * ------------------------------------------------------------------
- * 観測点を市区町村へ対応付ける。addrが政令指定都市名のみの場合は
+ * 🌋 観測点を市区町村へ対応付ける。addrが政令指定都市名のみの場合は
  * その全行政区を同じ震度として扱う（出典が市単位で発表したため）。
  * 地域名（isArea）は市区町村ではないためここでは扱わず、
  * regionScalesOf() が区域発表として直接使う。
- * ------------------------------------------------------------------
  */
 export function matchMunicipalities(
   points: IntensityPoint[],
@@ -573,14 +525,12 @@ export function matchMunicipalities(
     if (!shapes) {
       shapes = byName.get(cacheKey) ?? [];
       if (!shapes.length) {
-        // ------------------
-        // 実データのaddrは「前橋市大手町」のように市区町村名＋観測点
+        // 💡 実データのaddrは「前橋市大手町」のように市区町村名＋観測点
         // 地名、政令指定都市では「熊本中央区大江」のように市名を
         // 省く形もある。同都道府県内で最長前方一致する市区町村へ
         // 対応付ける（同名の区が複数ある場合は全て塗る）。
         // 候補は長い順に並んでいるため、最長一致より短い候補に
         // 到達したら打ち切れる。
-        // ------------------
         let bestLength = 0;
         const found: DecodedMunicipality[] = [];
         for (const {candidate, muni} of prefixByPref.get(point.pref) ?? []) {
@@ -609,9 +559,7 @@ export function matchMunicipalities(
 }
 
 /**
- * ------------------
- * 区域名の表記ゆれ（全角数字・空白）を吸収する。
- * ------------------
+ * 💡 区域名の表記ゆれ（全角数字・空白）を吸収する。
  */
 function normalizeRegionName(name: string): string {
   return name
@@ -624,13 +572,11 @@ const REGION_BY_NORMALIZED = new Map(
 );
 
 /**
- * ------------------------------------------------------------------
- * 細分区域ごとの最大震度を求める。
+ * 🌋 細分区域ごとの最大震度を求める。
  *
  * 出典の地域発表（isArea、気象庁の「各地域の震度」そのもの）と、
  * 観測点を市区町村経由で区域へ寄せた最大値の、両方から求めて
  * 大きい方を採る。観測の無い区域は含めない（補間しない）。
- * ------------------------------------------------------------------
  */
 export function regionScalesOf(points: IntensityPoint[]): Map<string, string> {
   const scales = new Map<string, string>();
@@ -660,8 +606,7 @@ export function regionScalesOf(points: IntensityPoint[]): Map<string, string> {
 }
 
 /**
- * ------------------------------------------------------------------
- * 都道府県境・海岸線セグメントを市区町村ポリゴン自体から導出する。
+ * ⚡ 都道府県境・海岸線セグメントを市区町村ポリゴン自体から導出する。
  *
  * 以前は基盤（陸地・県境）をNatural Earth都道府県、塗りを
  * 国土数値情報市区町村で描いており、出典と簡略化の違いで
@@ -671,14 +616,11 @@ export function regionScalesOf(points: IntensityPoint[]): Map<string, string> {
  * 辺として求める。隣県側にもほぼ同じ位置の辺があるため、
  * 都道府県名の辞書順で小さい側だけを描いて二重線を防ぐ。
  * 結果は市区町村データに対して不変のためキャッシュする。
- * ------------------------------------------------------------------
  */
 export interface PrefectureBorderSegment {
   pref: string;
   /**
-   * ------------------
-   * 隣接都道府県名。海岸線ではnull。
-   * ------------------
+   * 💡 隣接都道府県名。海岸線ではnull。
    */
   otherPref: string | null;
   from: [number, number];
@@ -690,9 +632,7 @@ let borderGrid: Map<string, PrefectureBorderSegment[]> | null = null;
 const BORDER_CELL = 1;
 
 /**
- * ------------------
- * 都道府県境の線分一覧（キャッシュ済み）。県境描画と範囲抽出の基盤。
- * ------------------
+ * 🖼️ 都道府県境の線分一覧（キャッシュ済み）。県境描画と範囲抽出の基盤。
  */
 export function prefectureBorderSegments(): PrefectureBorderSegment[] {
   if (borderCache) return borderCache;
@@ -718,9 +658,7 @@ export function prefectureBorderSegments(): PrefectureBorderSegment[] {
         );
         if (a === b) continue;
         const other = a === shape.pref ? b : a;
-        // ------------------
-        // 県境は片側だけ描く（隣県側の辺との二重線防止）。
-        // ------------------
+        // 💡 県境は片側だけ描く（隣県側の辺との二重線防止）。
         if (other !== null && shape.pref > other) continue;
         segments.push(
           Object.freeze({
@@ -734,9 +672,7 @@ export function prefectureBorderSegments(): PrefectureBorderSegment[] {
     }
   }
   borderCache = Object.freeze(segments) as PrefectureBorderSegment[];
-  // ------------------
-  // 表示範囲で引けるよう1度格子にも索引する。
-  // ------------------
+  // 🖥️ 表示範囲で引けるよう1度格子にも索引する。
   borderGrid = new Map();
   for (const segment of segments) {
     const minGx = Math.floor(
@@ -764,10 +700,8 @@ export function prefectureBorderSegments(): PrefectureBorderSegment[] {
 }
 
 /**
- * ------------------------------------------------------------------
- * 表示範囲（経緯度bbox）と交差し得る県境・海岸線セグメントだけを
+ * 🗺️ 表示範囲（経緯度bbox）と交差し得る県境・海岸線セグメントだけを
  * 返す。毎描画で全1万辺を走査しないための内部用。
- * ------------------------------------------------------------------
  */
 export function prefectureBorderSegmentsIn(
   minLon: number,

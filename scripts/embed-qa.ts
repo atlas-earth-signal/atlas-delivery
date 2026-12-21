@@ -1,12 +1,10 @@
 #!/usr/bin/env node
 /**
- * ------------------------------------------------------------------
- * Discord embed QAサンプル生成。全34種別×7変種＋ダイジェストの
+ * 🧪 Discord embed QAサンプル生成。全34種別×7変種＋ダイジェストの
  * embedをJSONとモック表示（テキスト）で書き出し、制限・漏れの
  * 自動検証結果を報告する。実配信はしない。
  *
  * 使い方: node scripts/embed-qa.ts [--out DIR] [--check-only]
- * ------------------------------------------------------------------
  */
 import {mkdirSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';

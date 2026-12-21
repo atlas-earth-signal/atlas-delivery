@@ -12,11 +12,9 @@ import {severityColorOf} from './labels.ts';
 import {capCodePoints, cleanText, stripPictographs, wrapText} from './text.ts';
 
 /**
- * ------------------------------------------------------------------
- * 速報カードの「何を載せるか」：見出し導出、主要指標、事実チップ、
+ * 🖼️ 速報カードの「何を載せるか」：見出し導出、主要指標、事実チップ、
  * 補足文の選択と標準行動指針。描画（image.ts / card-map.ts）から
  * 分離し、事実の捏造なしにイベントから導出する規則だけを持つ。
- * ------------------------------------------------------------------
  */
 
 export interface EventCardInput {
@@ -31,43 +29,33 @@ export interface EventCardInput {
   longitude?: number | null;
   occurredAt?: string | null;
   /**
-   * ------------------
-   * 検知時刻。occurredAt不明時に検知として表示。
-   * ------------------
+   * 🕐 検知時刻。occurredAt不明時に検知として表示。
    */
   firstSeenAt?: string | null;
   /**
-   * ------------------
-   * 保存状態。resolved/expiredでは、タイトル・本文・数値が
+   * 🖼️ 保存状態。resolved/expiredでは、タイトル・本文・数値が
    * 継続中の内容のまま残っていても、カードは復旧・解除・終了
    * として描く（投稿本文との不一致防止）。
-   * ------------------
    */
   status?: 'active' | 'resolved' | 'expired';
   /**
-   * ------------------
-   * 最終更新時刻。復旧・解除カードの時刻表示に使う。
-   * ------------------
+   * 🖼️ 最終更新時刻。復旧・解除カードの時刻表示に使う。
    */
   updatedAt?: string | null;
   metadata?: Record<string, unknown>;
 }
 
 /**
- * ------------------
- * 復旧・解除・終了済みか。
- * ------------------
+ * 🚀 復旧・解除・終了済みか。
  */
 export function isClosedEvent(event: EventCardInput): boolean {
   return event.status === 'resolved' || event.status === 'expired';
 }
 
 /**
- * ------------------------------------------------------------------
- * 終了状態で見出し・主指標・補足を復旧・解除へ上書きする種別。
+ * 🌋 終了状態で見出し・主指標・補足を復旧・解除へ上書きする種別。
  * 地震・予報・報告系は保存期間切れ（expired）でも過去の事実として
  * そのまま描くため含めない。
- * ------------------------------------------------------------------
  */
 const CLOSED_CARD_KINDS: ReadonlySet<string> = new Set([
   'eew',
@@ -93,15 +81,11 @@ const CLOSED_CARD_KINDS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * ------------------
- * 終了状態の上書き描画対象か。
- * ------------------
+ * 🖼️ 終了状態の上書き描画対象か。
  */
 export function isClosedCardEvent(event: EventCardInput): boolean {
   if (isClosedEvent(event) && CLOSED_CARD_KINDS.has(event.kind)) return true;
-  // ------------------
-  // 保存状態がactiveでも、取消・解除が明示された報は終了として描く。
-  // ------------------
+  // 📁 保存状態がactiveでも、取消・解除が明示された報は終了として描く。
   if (event.kind === 'eew' && event.metadata?.isCancel === true) return true;
   if (event.kind === 'tsunami' && event.metadata?.cancelled === true)
     return true;
@@ -109,31 +93,23 @@ export function isClosedCardEvent(event: EventCardInput): boolean {
 }
 
 /**
- * ------------------------------------------------------------------
- * 一部解除・格下げ等の「閉じ様updated」の差分表現。継続中でも
+ * 💡 一部解除・格下げ等の「閉じ様updated」の差分表現。継続中でも
  * 対象縮小・レベル低下が明示された報は、その差分自体が読者に
  * 伝えるべき事実であり、通常の続報として埋もれさせない。
- * ------------------------------------------------------------------
  */
 export interface ChangeNote {
   /**
-   * ------------------
-   * 状態ピル表示（一部解除／格下げ／縮小）。
-   * ------------------
+   * 🖥️ 状態ピル表示（一部解除／格下げ／縮小）。
    */
   label: string;
   /**
-   * ------------------
-   * 差分を述べる文（本文から逐語抽出、無ければ定型文）。
-   * ------------------
+   * 🧩 差分を述べる文（本文から逐語抽出、無ければ定型文）。
    */
   sentence: string;
 }
 
 /**
- * ------------------
- * 一部解除・格下げの検出。該当なしはnull。
- * ------------------
+ * 💡 一部解除・格下げの検出。該当なしはnull。
  */
 export function changeNoteOf(event: EventCardInput): ChangeNote | null {
   if (isClosedCardEvent(event)) return null;
@@ -150,11 +126,10 @@ export function changeNoteOf(event: EventCardInput): ChangeNote | null {
     },
     {
       label: '格下げ',
-      /* ------------------
-         格上げ（注意報→警報、レベル上昇の切替）や、水位等の
+      /* ⚠️ 格上げ（注意報→警報、レベル上昇の切替）や、水位等の
          引き下げを格下げと誤認しないよう、警報・注意報・レベル
          の文脈がある場合だけに限る。
-         ------------------ */
+       */
       re: /(警報|注意報)(から|を)注意報?(に|へ)?(切り替え|切替|引き下げ|格下げ)|(警報|注意報|警戒レベル|レベル)[^。]{0,16}(引き下げ|格下げ)/,
       fallback:
         '警戒の段階が引き下げられました。引き続き公式発表を確認してください。',
@@ -178,11 +153,9 @@ export function changeNoteOf(event: EventCardInput): ChangeNote | null {
 }
 
 /**
- * ------------------------------------------------------------------
- * 時刻ラベルの種別別精緻化。観測値の時刻を「発表」、予報の
+ * 🕐 時刻ラベルの種別別精緻化。観測値の時刻を「発表」、予報の
  * 対象日を「発生」と誤表示しない。対象日メタデータがある
  * 予報系だけ「対象」とし、無い場合は発表時刻として扱う。
- * ------------------------------------------------------------------
  */
 export function timeLabelOf(event: EventCardInput): string {
   if (isClosedCardEvent(event)) {
@@ -226,10 +199,8 @@ export function timeLabelOf(event: EventCardInput): string {
 }
 
 /**
- * ------------------------------------------------------------------
- * 終了状態の読者向け文。種別ごとに「何が終わったか」を述べる。
+ * 🚀 終了状態の読者向け文。種別ごとに「何が終わったか」を述べる。
  * 本文が継続中の内容のまま残っている場合の置き換えに使う。
- * ------------------------------------------------------------------
  */
 export function closedSentenceOf(event: EventCardInput): string {
   const region = summarizeRegion(event.region);
@@ -261,11 +232,9 @@ export function closedSentenceOf(event: EventCardInput): string {
 }
 
 /**
- * --------------------------------------------------------------
- * 複数地域リストは名前途中で切り捨てず要約する：
+ * ⚠️ 複数地域リストは名前途中で切り捨てず要約する：
  * 「東京都多摩西部・埼玉県秩父地方・…」は壊れたテキストに読め、
  * 「東京都多摩西部ほか4地域」は完全で正直である。
- * --------------------------------------------------------------
  */
 export function summarizeRegion(
   region: string | null | undefined,
@@ -281,20 +250,16 @@ export function summarizeRegion(
 }
 
 /**
- * ------------------
- * 有限な数値だけを通す入口。NaN・Infinity・非数値はnull。
- * ------------------
+ * 💡 有限な数値だけを通す入口。NaN・Infinity・非数値はnull。
  */
 export function finiteNumber(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
 /**
- * ------------------------------------------------------------------
- * 数値の妥当性範囲。上流データが有限でも馬鹿げた値
+ * 🌊 数値の妥当性範囲。上流データが有限でも馬鹿げた値
  * （M999.9、深さ9999km、警戒レベル99、津波999m、停電9990億戸）を
  * 警報として表示しない。範囲外は「値なし」として省略する。
- * ------------------------------------------------------------------
  */
 export function magnitudeOf(value: unknown): number | null {
   const v = finiteNumber(value);
@@ -302,9 +267,7 @@ export function magnitudeOf(value: unknown): number | null {
 }
 
 /**
- * ------------------
- * 震源の深さ（km）。0〜1000の範囲外は表示しない。
- * ------------------
+ * 🌋 震源の深さ（km）。0〜1000の範囲外は表示しない。
  */
 export function depthKmOf(value: unknown): number | null {
   const v = finiteNumber(value);
@@ -312,9 +275,7 @@ export function depthKmOf(value: unknown): number | null {
 }
 
 /**
- * ------------------
- * 警戒レベル・噴火警戒レベルは1〜5の整数。
- * ------------------
+ * 🌋 警戒レベル・噴火警戒レベルは1〜5の整数。
  */
 export function levelOf(value: unknown): number | null {
   const v = finiteNumber(value);
@@ -322,9 +283,7 @@ export function levelOf(value: unknown): number | null {
 }
 
 /**
- * ------------------
- * 世帯・戸数・人数（日本の総人口を超える値は誤り）。
- * ------------------
+ * 💡 世帯・戸数・人数（日本の総人口を超える値は誤り）。
  */
 export function countOf(value: unknown): number | null {
   const v = finiteNumber(value);
@@ -332,9 +291,7 @@ export function countOf(value: unknown): number | null {
 }
 
 /**
- * ------------------
- * 予想される津波の高さ（m）。0超50以下の範囲外は表示しない。
- * ------------------
+ * 🌊 予想される津波の高さ（m）。0超50以下の範囲外は表示しない。
  */
 export function tsunamiHeightOf(value: unknown): number | null {
   const v = finiteNumber(value);
@@ -342,9 +299,7 @@ export function tsunamiHeightOf(value: unknown): number | null {
 }
 
 /**
- * ------------------
- * 改正メルカリ震度（MMI）。0〜12の範囲外は表示しない。
- * ------------------
+ * 🌋 改正メルカリ震度（MMI）。0〜12の範囲外は表示しない。
  */
 export function mmiOf(value: unknown): number | null {
   const v = finiteNumber(value);
@@ -352,29 +307,23 @@ export function mmiOf(value: unknown): number | null {
 }
 
 /**
- * ---------------------------------------------------------------
- * 種別+地域+タイトルから事実を捏造せず導出する短い見出し。
+ * 🔄 種別+地域+タイトルから事実を捏造せず導出する短い見出し。
  * 種別チップと主要指標パネルが既に現象とどれくらいを担うため、
  * 見出しはどこで（または使える地域がなければ現象名）だけを
  * 担えばよい。規則のない種別では整形済みタイトルにフォールバック。
- * ---------------------------------------------------------------
  */
 export function headlineOf(event: EventCardInput): string {
   const rawTitle = cleanText(event.title) || '（無題）';
-  // ------------------
-  // 末尾の範囲括弧（対象範囲は…）は詳細であり見出しではない。
+  // 💡 末尾の範囲括弧（対象範囲は…）は詳細であり見出しではない。
   // 残すと実際の見出しが「…」切り捨てに押し込まれた。
-  // ------------------
   const title =
     rawTitle
       .replace(/^火山名[　\s]+/, '')
       .replace(/[（(][^）)]{12,}[）)]\s*$/, '')
       .trim() || rawTitle;
   const region = summarizeRegion(event.region);
-  // ------------------
-  // 終了状態では、現象名だけの見出し（停電中の事業者名など）を
+  // 🚀 終了状態では、現象名だけの見出し（停電中の事業者名など）を
   // 復旧・解除の見出しへ置き換える。地域は副題が担う。
-  // ------------------
   if (isClosedCardEvent(event)) {
     switch (event.kind) {
       case 'power-outage':
@@ -419,11 +368,9 @@ export function headlineOf(event: EventCardInput): string {
     default:
       break;
   }
-  // ------------------
-  // 汎用整形：チップとパネルが既に言っている先頭の種別ラベル/
+  // 🌋 汎用整形：チップとパネルが既に言っている先頭の種別ラベル/
   // 括弧を落とす。例：
   // 「緊急地震速報（警報）宮城県沖で強い揺れ」→「宮城県沖で強い揺れ」。
-  // ------------------
   let cleaned = title
     .replace(/^(停電情報|避難情報|津波情報|地震情報|道路規制)\s*/, '')
     .replace(/(府県週間天気予報|府県天気予報|週間天気予報)$/, '')
@@ -438,10 +385,8 @@ export function headlineOf(event: EventCardInput): string {
   if (region && cleaned.endsWith(region) && cleaned.length > region.length) {
     cleaned = cleaned.slice(0, -region.length).trim();
   }
-  // ------------------
-  // タイトル＝現象+地域リスト、パネル＝地域要約：地域を2回言わず
+  // 📋 タイトル＝現象+地域リスト、パネル＝地域要約：地域を2回言わず
   // （その過程で切り捨てず）済むよう、見出しには現象だけを残す。
-  // ------------------
   const firstArea = cleanText(event.region)
     .split(/[・、,]/)[0]
     ?.trim();
@@ -449,21 +394,17 @@ export function headlineOf(event: EventCardInput): string {
     const prefix = cleaned.slice(0, cleaned.indexOf(firstArea)).trim();
     if (prefix.length >= 3) cleaned = prefix;
   }
-  // ------------------
-  // 地域名で切ると開き括弧がぶら下がる場合がある。
+  // 🌋 地域名で切ると開き括弧がぶら下がる場合がある。
   // 例：「地震解説情報（石川県能登地方）」→「地震解説情報（」。
-  // ------------------
   cleaned = cleaned.replace(/[（(]\s*$/, '').trim();
   if (!cleaned) cleaned = title;
   return cleaned;
 }
 
 /**
- * ---------------------------------------------------------------
- * 副題：見出しにまだ含まれていない地域と、避難については範囲
+ * 💡 副題：見出しにまだ含まれていない地域と、避難については範囲
  * （対象世帯数など）を担うタイトル残部。追加するものが
  * なければnullを返す。
- * ---------------------------------------------------------------
  */
 export function subtitleOf(
   event: EventCardInput,
@@ -498,35 +439,27 @@ export function subtitleOf(
 }
 
 /**
- * ------------------
- * カードの主要指標パネル1件分（ラベル・値・塗り色）。
- * ------------------
+ * 🖼️ カードの主要指標パネル1件分（ラベル・値・塗り色）。
  */
 export interface PrimaryMetric {
   label: string;
   value: string;
   /**
-   * ------------------
-   * パネル塗り色。
-   * ------------------
+   * 💡 パネル塗り色。
    */
   color: string;
 }
 
 /**
- * -----------------------------------------------------------------
- * 種別ごとに読者が最初に見るべき1つの数値。イベントに存在する
+ * 🌊 種別ごとに読者が最初に見るべき1つの数値。イベントに存在する
  * 値（または津波の高さについては本文に逐語で述べられた値）のみを
  * 使う — ここで推定はしない。
- * -----------------------------------------------------------------
  */
 export function primaryMetricOf(event: EventCardInput): PrimaryMetric | null {
   const m = event.metadata ?? {};
-  // ------------------
-  // 終了状態の主指標は、継続中の数値（停電戸数・警戒レベル・
+  // 🌋 終了状態の主指標は、継続中の数値（停電戸数・警戒レベル・
   // 発表中）ではなく、復旧・解除そのものを示す。地震の震度・
   // 規模は過去の事実として残してよいため対象外。
-  // ------------------
   if (isClosedCardEvent(event)) {
     const green = '#27ae60';
     switch (event.kind) {
@@ -594,11 +527,9 @@ export function primaryMetricOf(event: EventCardInput): PrimaryMetric | null {
         color: severityColorOf(event.severity),
       };
     }
-    // ------------------
-    // 高さの記載なし：パネルは依然「で、どうなのか」に答えなければならない。
+    // ⚠️ 高さの記載なし：パネルは依然「で、どうなのか」に答えなければならない。
     // 津波カードのマグニチュードパネルは誤解を招く（津波の大きさに
     // 見える）。代わりに注意報の状態を述べる。
-    // ------------------
     const text = `${event.title} ${event.body ?? ''}`;
     if (
       /津波の心配はありません|津波の影響はありません|津波注意報.*解除/.test(
@@ -731,10 +662,8 @@ export function primaryMetricOf(event: EventCardInput): PrimaryMetric | null {
     };
   }
   if (event.kind === 'eew') {
-    // ------------------
-    // 震度/マグニチュード推定がまだない（早期報告または要約DTO）：
+    // 🌋 震度/マグニチュード推定がまだない（早期報告または要約DTO）：
     // パネルは依然「何が起きているか」に答える。
-    // ------------------
     return {
       label: '緊急地震速報',
       value: m.isCancel === true ? '取消' : '発表中',
@@ -745,9 +674,7 @@ export function primaryMetricOf(event: EventCardInput): PrimaryMetric | null {
 }
 
 /**
- * ------------------
- * 気象庁震度の短い説明（気象庁震度階級関連解説表、要約）。
- * ------------------
+ * 🌋 気象庁震度の短い説明（気象庁震度階級関連解説表、要約）。
  */
 const INTENSITY_DESCRIPTIONS: Record<string, string> = {
   '4': '震度4：ほとんどの人が揺れを感じ、電灯などが大きく揺れます。',
@@ -759,9 +686,7 @@ const INTENSITY_DESCRIPTIONS: Record<string, string> = {
 };
 
 /**
- * ------------------
- * 地震系種別の最大震度に対応する気象庁解説の要約。該当なしはnull。
- * ------------------
+ * 🌋 地震系種別の最大震度に対応する気象庁解説の要約。該当なしはnull。
  */
 export function intensityDescriptionOf(event: EventCardInput): string | null {
   if (
@@ -777,9 +702,7 @@ export function intensityDescriptionOf(event: EventCardInput): string | null {
 }
 
 /**
- * ------------------
- * 主要パネル脇に並べる二次的事実1件分（ラベル・値）。
- * ------------------
+ * 💡 主要パネル脇に並べる二次的事実1件分（ラベル・値）。
  */
 export interface FactChip {
   label: string;
@@ -787,10 +710,8 @@ export interface FactChip {
 }
 
 /**
- * ---------------------------------------------------------------
- * 見出し、副題、ヘッダー時刻、主要パネルが既に言っているものを
+ * 🕐 見出し、副題、ヘッダー時刻、主要パネルが既に言っているものを
  * 除く、優先順の二次的事実。
- * ---------------------------------------------------------------
  */
 export function factChips(
   event: EventCardInput,
@@ -818,11 +739,9 @@ export function factChips(
       value: region,
     });
   }
-  // ------------------
-  // 地震の事実は地震系カードにのみ属する。例えば台風イベントに
+  // 🌋 地震の事実は地震系カードにのみ属する。例えば台風イベントに
   // 紛れ込んだマグニチュード/深さ/震度（不正な上流データ）が
   // 最大震度/M/深さチップとして表面化してはならない。
-  // ------------------
   const quakeFamily =
     event.kind === 'quake' ||
     event.kind === 'eew' ||
@@ -858,9 +777,7 @@ export function factChips(
   if (quakeFamily && depthKm !== null) {
     chips.push({label: '深さ', value: `約${Math.round(depthKm)}km`});
   }
-  // ------------------
-  // MMIは気象庁震度とは異なる尺度。決して換算しない。
-  // ------------------
+  // 🌋 MMIは気象庁震度とは異なる尺度。決して換算しない。
   const mmi = mmiOf(m.mmi);
   if (mmi !== null && !intensity) {
     chips.push({label: '揺れ（MMI）', value: mmi.toFixed(1)});
@@ -904,9 +821,7 @@ export function factChips(
     Math.abs(lat) <= 90 &&
     Math.abs(lon) <= 180
   ) {
-    // ------------------
-    // 南半球・西半球を北緯・東経と誤表示しない。
-    // ------------------
+    // 🖥️ 南半球・西半球を北緯・東経と誤表示しない。
     chips.push({
       label: '位置',
       value:
@@ -939,18 +854,14 @@ const OUTLOOK_KEYWORDS = [
 ];
 
 /**
- * ---------------------------------------------------------------
- * 補足文：見出し/パネル/チップを超えて情報を追加する本文文のみ
+ * 🌋 補足文：見出し/パネル/チップを超えて情報を追加する本文文のみ
  * （行動指針と見通し）。震源地・深さ・規模・震度を言い直す文は
  * 落とす。完全な文のみ — カードが文を「…」で終えることは決してない。
- * ---------------------------------------------------------------
  */
 export function supplementSentences(event: EventCardInput): string[] {
-  // ------------------
-  // 終了状態では、本文が継続中の内容のまま残っていても補足に
+  // 🚀 終了状態では、本文が継続中の内容のまま残っていても補足に
   // 出さない。本文自体が復旧・解除を述べている場合だけそれを使い、
   // それ以外は状態文へ置き換える。
-  // ------------------
   if (isClosedCardEvent(event)) {
     const body = cleanText(event.body);
     const closed = body
@@ -963,16 +874,12 @@ export function supplementSentences(event: EventCardInput): string[] {
   }
   const change = changeNoteOf(event);
   if (!event.body) return change ? [change.sentence] : [];
-  // ------------------
-  // 長大な本文で文分割・採点が膨らまないよう頭打ちにする。
-  // ------------------
+  // 💡 長大な本文で文分割・採点が膨らまないよう頭打ちにする。
   const raw = stripPictographs(capCodePoints(event.body, 20000)).trim();
   if (!raw) return [];
-  // ------------------
-  // 行構造の本文（"注記: ..."）はまず行ごとに分割しラベルを剥がす。
+  // 💡 行構造の本文（"注記: ..."）はまず行ごとに分割しラベルを剥がす。
   // 末尾の事実文が先行するラベル行に統合され（一緒に落とされ）
   // ないようにするため。
-  // ------------------
   const sentences = raw
     .split(/\n+/)
     .flatMap(line =>
@@ -986,10 +893,8 @@ export function supplementSentences(event: EventCardInput): string[] {
     .filter(s => s.length > 1);
   const scored = sentences
     .filter(sentence => !/[A-Za-z_][\w-]*=/.test(sentence))
-    // ------------------
-    // "key:"接頭辞を剥がした後に残るラベル-値断片（日付、裸の
+    // 💡 "key:"接頭辞を剥がした後に残るラベル-値断片（日付、裸の
     // マグニチュード、種別名）を落とす。ヘッダーの言い直しである。
-    // ------------------
     .filter(
       sentence =>
         /[ぁ-んァ-ヶ一-龠]/.test(sentence) &&
@@ -997,11 +902,9 @@ export function supplementSentences(event: EventCardInput): string[] {
         sentence.length >= 6,
     )
     .map((sentence, index) => {
-      // ------------------
-      // 事実文（数値、レベル、観測状態）は行動指針より優先：指針は
+      // 💡 事実文（数値、レベル、観測状態）は行動指針より優先：指針は
       // 汎用的にも提供されるが、落とした事実
       // （「放流により下流の水位が上昇します」）は失われる。
-      // ------------------
       const isAction = ACTION_KEYWORDS.some(k => sentence.includes(k));
       const isFact =
         /[0-9０-９]/.test(sentence) ||
@@ -1012,9 +915,7 @@ export function supplementSentences(event: EventCardInput): string[] {
       if (isFact && !isAction) score += 4;
       if (isAction) score += 3;
       if (OUTLOOK_KEYWORDS.some(k => sentence.includes(k))) score += 2;
-      // ------------------
-      // カード上に既にある事実の言い直し。
-      // ------------------
+      // 🖼️ カード上に既にある事実の言い直し。
       if (
         /震源は|震源地は|深さは|規模はM|マグニチュード/.test(sentence) &&
         !ACTION_KEYWORDS.some(k => sentence.includes(k))
@@ -1024,13 +925,9 @@ export function supplementSentences(event: EventCardInput): string[] {
         score -= 5;
       return {sentence, index, score};
     });
-  // ------------------
-  // 優先順：ボックスに全て収まらない場合、行動指針が背景の
+  // 💡 優先順：ボックスに全て収まらない場合、行動指針が背景の
   // 見通し文に勝つ。
-  // ------------------
-  // ------------------
-  // 長文は無言で落とさず、節境界で分割して候補に残す。
-  // ------------------
+  // 💡 長文は無言で落とさず、節境界で分割して候補に残す。
   const expanded = scored.flatMap(s =>
     s.sentence.length <= 200
       ? [s]
@@ -1057,14 +954,10 @@ export function supplementSentences(event: EventCardInput): string[] {
     .filter(s => s.score > 0 && s.sentence.length <= 200)
     .sort((a, b) => b.score - a.score || a.index - b.index)
     .slice(0, 3);
-  // ------------------
-  // 出典順に表示：スコアは包含を決め、読み順は決めない
+  // 📄 出典順に表示：スコアは包含を決め、読み順は決めない
   // （行動が原因より先だと脈絡なく読めた）。
-  // ------------------
   const result = picked.sort((a, b) => a.index - b.index).map(s => s.sentence);
-  // ------------------
-  // 差分文は先頭に置き、重複は除く。
-  // ------------------
+  // 💡 差分文は先頭に置き、重複は除く。
   if (change && !result.some(s => s.includes(change.sentence.slice(0, 10)))) {
     result.unshift(change.sentence);
   }
@@ -1072,12 +965,10 @@ export function supplementSentences(event: EventCardInput): string[] {
 }
 
 /**
- * ----------------------------------------------------------------
- * 種別ごとの標準行動指針。本文に独自の行動/見通し文がない場合のみ
+ * 🕐 種別ごとの標準行動指針。本文に独自の行動/見通し文がない場合のみ
  * 表示。これらは汎用安全促し（および公式警戒レベルの意味）であり、
  * 決してイベント事実ではない：出典が提供しない到達時刻、復旧見込み、
  * 期間を捏造しない。
- * ----------------------------------------------------------------
  */
 export function guidanceSentences(event: EventCardInput): string[] {
   if (isClosedCardEvent(event)) return [closedSentenceOf(event)];
@@ -1117,11 +1008,9 @@ export function guidanceSentences(event: EventCardInput): string[] {
 }
 
 /**
- * -----------------------------------------------------------------
- * 完全な補足文を`maxLines`折り返し行に収める。収まらない文は
+ * 🖼️ 完全な補足文を`maxLines`折り返し行に収める。収まらない文は
  * 丸ごと落とす。ボックスより長い単一文は節境界（、）で切り、
  * カードにぶら下がった「…」を決して表示しない。
- * -----------------------------------------------------------------
  */
 export function fitSupplement(
   sentences: string[],
@@ -1139,9 +1028,7 @@ export function fitSupplement(
       continue;
     }
     if (lines.length === 0 && !fitsWhole) {
-      // ------------------
-      // 長すぎる1文：収まる先行節を残す。
-      // ------------------
+      // 💡 長すぎる1文：収まる先行節を残す。
       const clauses = sentence.split(/(?<=、)/);
       let kept = '';
       for (const clause of clauses) {
@@ -1156,17 +1043,13 @@ export function fitSupplement(
         dropped = true;
       }
     }
-    // ------------------
-    // そうでなければこの文を丸ごと落とし、後の短い文を試す。
-    // ------------------
+    // 💡 そうでなければこの文を丸ごと落とし、後の短い文を試す。
     else if (!fitsWhole || lines.length + wrapped.length > maxLines) {
       dropped = true;
     }
   }
-  // ------------------
-  // 落とした文があることを無言にしない。収まる場合は注記行を足し、
+  // 💡 落とした文があることを無言にしない。収まる場合は注記行を足し、
   // 満杯の場合は最終行を注記へ置き換える。
-  // ------------------
   if (dropped && lines.length) {
     const note = '（詳細は公式発表で確認してください）';
     if (lines.length < maxLines) lines.push(note);

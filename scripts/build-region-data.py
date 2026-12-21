@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-# ------------------------------------------------------------------
-# src/region-data.ts を生成する。
+# 🌋 src/region-data.ts を生成する。
 #
 # 震度分布図を気象庁の細分区域（各地域の震度情報の発表単位）
 # 単位で塗るため、市区町村（municipality-data.ts の並び順）から
@@ -26,7 +25,6 @@
 # municipality-data.ts を再生成した場合は本スクリプトも再実行する
 # （割り当て表は市区町村データの並び順に依存するため）。
 # 出力先は $REGION_DATA_OUT で上書きできる。
-# ------------------------------------------------------------------
 import json
 import math
 import os
@@ -45,9 +43,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def fetch(url, cache_path):
     if os.path.exists(cache_path):
         return read_capped(cache_path)
-    # ------------------
-    # 連続取得で403になる場合があるため間隔と再試行を入れる。
-    # ------------------
+    # 🕐 連続取得で403になる場合があるため間隔と再試行を入れる。
     import time
     import urllib.error
     data = None
@@ -85,9 +81,7 @@ def decode_rings(encoded):
 
 
 def point_in_ring(lon, lat, ring):
-    # ------------------
-    # 偶奇規則でリング内外を判定する。
-    # ------------------
+    # ✅ 偶奇規則でリング内外を判定する。
     inside = False
     j = len(ring) - 1
     for i in range(len(ring)):
@@ -101,10 +95,8 @@ def point_in_ring(lon, lat, ring):
 
 
 def parse_shapefile(shp, dbf):
-    # ------------------------------------------------------------------
-    # シェープファイル（Polygon）とDBF（code/name）を標準ライブラリ
+    # 🗄️ シェープファイル（Polygon）とDBF（code/name）を標準ライブラリ
     # だけで読む。コードの無いレコード（北方領土等）は除く。
-    # ------------------------------------------------------------------
     import struct
     nrec, = struct.unpack("<I", dbf[4:8])
     hlen, = struct.unpack("<H", dbf[8:10])
@@ -140,21 +132,15 @@ def parse_shapefile(shp, dbf):
         for i, start in enumerate(parts):
             end = parts[i + 1] if i + 1 < len(parts) else num_points
             ring = points[start:end]
-            # --------------------------------------------------------
-            # 割り当て判定には概略形状で足りるため、頂点を間引く
+            # ✅ 割り当て判定には概略形状で足りるため、頂点を間引く
             # （原典は高精度で、そのままでは判定が重すぎる）。
-            # --------------------------------------------------------
             step = max(1, len(ring) // 1500)
             rings.append(ring[::step])
-        # ------------------
-        # 外周と穴は向きで区別せず、偶奇規則で判定する。
-        # ------------------
+        # ✅ 外周と穴は向きで区別せず、偶奇規則で判定する。
         xs = [p[0] for ring in rings for p in ring]
         ys = [p[1] for ring in rings for p in ring]
-        # ------------------------------------------------------------
-        # 点判定を高速化するため、辺を緯度0.05度刻みのバケットへ
+        # 🗺️ 点判定を高速化するため、辺を緯度0.05度刻みのバケットへ
         # 入れておく。判定時は該当バケットの辺だけを見る。
-        # ------------------------------------------------------------
         buckets = {}
         for ring in rings:
             for i in range(len(ring)):
@@ -175,9 +161,7 @@ def parse_shapefile(shp, dbf):
 
 
 def point_in_region(lon, lat, region):
-    # ------------------
-    # バケット化した辺で偶奇規則の内外判定を行う。
-    # ------------------
+    # ✅ バケット化した辺で偶奇規則の内外判定を行う。
     inside = False
     for x1, y1, x2, y2 in region["buckets"].get(
             int(math.floor(lat / 0.05)), []):
@@ -188,10 +172,8 @@ def point_in_region(lon, lat, region):
 
 
 def interior_samples(rings, grid=28):
-    # ------------------------------------------------------------
-    # 市区町村ポリゴン内部の格子標本点を返す。緯度ごとの走査線で
+    # 🗺️ 市区町村ポリゴン内部の格子標本点を返す。緯度ごとの走査線で
     # 内部区間を求めるため、点ごとの内外判定より速い。
-    # ------------------------------------------------------------
     vertices = [point for ring in rings for point in ring]
     min_lon = min(v[0] for v in vertices)
     max_lon = max(v[0] for v in vertices)
@@ -211,9 +193,7 @@ def interior_samples(rings, grid=28):
         crossings.sort()
         for ix in range(grid):
             lon = min_lon + (ix + 0.5) / grid * (max_lon - min_lon)
-            # ------------------
-            # 交点の偶奇で内部かどうかを決める。
-            # ------------------
+            # 💡 交点の偶奇で内部かどうかを決める。
             inside = False
             for crossing in crossings:
                 if lon < crossing:
@@ -224,10 +204,8 @@ def interior_samples(rings, grid=28):
                 samples.append((lon, lat))
     if samples:
         return samples
-    # ------------------------------------------------------------
-    # 格子点が入らない小さな断片（小島等）は、頂点を重心へ
+    # 💡 格子点が入らない小さな断片（小島等）は、頂点を重心へ
     # 寄せた点を標本にする。
-    # ------------------------------------------------------------
     cx = sum(v[0] for v in vertices) / len(vertices)
     cy = sum(v[1] for v in vertices) / len(vertices)
     step = max(1, len(vertices) // 50)
@@ -251,9 +229,7 @@ def main():
     import io
     import zipfile
     archive = zipfile.ZipFile(io.BytesIO(data))
-    # ------------------
-    # zip bomb対策: 展開後サイズに上限を付ける
-    # ------------------
+    # 💡 zip bomb対策: 展開後サイズに上限を付ける
     for info in archive.infolist():
         if info.file_size > 512 * 1024 * 1024:
             raise ValueError(f"ZIP内のファイルが大きすぎます: {info.filename}")
@@ -288,10 +264,8 @@ def main():
                     or region["bbox"][3] < min_lat
                     or region["bbox"][1] > max_lat)
         ]
-        # ------------------------------------------------------------
-        # 面積多数決：内部格子標本が入る区域の票数で決める。
+        # ✅ 面積多数決：内部格子標本が入る区域の票数で決める。
         # 重心1点判定は凹形状・県境沿いで隣区域へ出るため使わない。
-        # ------------------------------------------------------------
         votes = {}
         for lon, lat in interior_samples(rings):
             for i in candidates:
@@ -304,12 +278,10 @@ def main():
         if votes:
             assignment.append(max(votes, key=votes.get))
             continue
-        # ------------------------------------------------------------
-        # 標本がどの区域にも入らない断片（小島・北方領土等）は、
+        # 💡 標本がどの区域にも入らない断片（小島・北方領土等）は、
         # 市区町村の頂点平均から区域境界頂点への最短距離が
         # 最も小さい区域へ割り当てる。未割り当てのまま残すと
         # 塗りの中で白抜けになるため、必ずどこかへ寄せる。
-        # ------------------------------------------------------------
         cx = sum(v[0] for v in vertices) / len(vertices)
         cy = sum(v[1] for v in vertices) / len(vertices)
 
@@ -326,9 +298,7 @@ def main():
     for item in fallback[:20]:
         print("  ", item)
 
-    # ------------------
-    # 割り当ては2文字の36進数で詰める（区域数188 < 36^2）。
-    # ------------------
+    # 💡 割り当ては2文字の36進数で詰める（区域数188 < 36^2）。
     digits = "0123456789abcdefghijklmnopqrstuvwxyz"
     packed = "".join(
         "--" if a < 0 else digits[a // 36] + digits[a % 36] for a in assignment)
@@ -336,10 +306,11 @@ def main():
     chunks = "\n".join(
         f'  "{packed[i:i + 100]}" +' for i in range(0, len(packed), 100))
     chunks = chunks.rstrip(" +")
-    out = f'''/* ------- 細分区域データ（気象庁GISデータ） ----------- */
+    out = f'''/*
+ * 🌦️ 細分区域データ（気象庁GISデータ）
+ */
 /**
- * ------------------------------------------------------------------
- * 気象庁の細分区域（各地域の震度情報の発表単位、188件）の
+ * 🌋 気象庁の細分区域（各地域の震度情報の発表単位、188件）の
  * 名称と、市区町村から細分区域への割り当て表。
  *
  * 出典: 気象庁「予報区等GISデータ」細分区域
@@ -350,23 +321,18 @@ def main():
  * 同梱しない。再生成は scripts/build-region-data.py。
  * municipality-data.ts を再生成した場合は再実行が必要
  * （割り当て表は市区町村データの並び順に依存する）。
- * ------------------------------------------------------------------
  */
 
 /**
- * ------------------
- * 細分区域名（気象庁発表区域名）。
- * ------------------
+ * 🌦️ 細分区域名（気象庁発表区域名）。
  */
 export const JP_INTENSITY_REGIONS: readonly string[] = [
   {names},
 ];
 
 /**
- * ------------------------------------------------------------------
- * JP_MUNICIPALITIES の各要素が属する細分区域の添字。
+ * 💡 JP_MUNICIPALITIES の各要素が属する細分区域の添字。
  * 2文字の36進数で詰めてあり、"--" は割り当てなし。
- * ------------------------------------------------------------------
  */
 export const MUNICIPALITY_REGION_PACKED: string =
 {chunks};

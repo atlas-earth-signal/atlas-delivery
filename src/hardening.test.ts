@@ -35,10 +35,8 @@ import {backoffSec, retryAfterSec, sanitizeErrorMessage} from './sender.ts';
 import {discoverCjkFonts, PngUnavailableError, renderSvgPng} from './png.ts';
 
 /**
- * ------------------------------------------------------------------
- * 監査で見つけた不具合の回帰テスト。各テストは修正前の挙動
+ * 🔐 監査で見つけた不具合の回帰テスト。各テストは修正前の挙動
  * （例外・二重送信・秘密漏れ・異常値表示）を固定する。
- * ------------------------------------------------------------------
  */
 
 const silent = createLogger('test', () => {});
@@ -337,9 +335,7 @@ describe('sender hardening', () => {
 
   test('fetch errors do not persist webhook URLs', async () => {
     const {store, delivery, event} = liveSetup((async () => {
-      // ------------------
-      // check-public の秘密情報パターンに一致しないよう組み立てる。
-      // ------------------
+      // 🔐 check-public の秘密情報パターンに一致しないよう組み立てる。
       throw new Error(
         `connect failed https://discord.com/api/${'webhooks'}/1/secret-token`,
       );
@@ -452,13 +448,9 @@ describe('image hardening', () => {
       latitude: 89.9,
       longitude: 179.9,
     });
-    // ------------------
-    // 空白地図にならず陸地パスが描かれる。
-    // ------------------
+    // 🗺️ 空白地図にならず陸地パスが描かれる。
     expect(svg).toContain('fill="#f7f4ea"');
-    // ------------------
-    // 概観図の赤枠は概観図の枠（x=682付近）からはみ出さない。
-    // ------------------
+    // 💡 概観図の赤枠は概観図の枠（x=682付近）からはみ出さない。
     for (const m of svg.matchAll(
       /<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)" fill="none" stroke="#c0392b"/g,
     )) {
@@ -483,9 +475,7 @@ describe('png hardening', () => {
     const {mkdtempSync, mkdirSync, writeFileSync} = await import('node:fs');
     const {tmpdir} = await import('node:os');
     const {join} = await import('node:path');
-    // ------------------
-    // ディレクトリ名に Regular を含む配置でも対ウェイトを拾う。
-    // ------------------
+    // 📁 ディレクトリ名に Regular を含む配置でも対ウェイトを拾う。
     const dir = join(mkdtempSync(join(tmpdir(), 'atlas-font-')), 'Regular');
     mkdirSync(dir);
     writeFileSync(join(dir, 'NotoSansCJK-Regular.ttc'), '');

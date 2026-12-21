@@ -15,13 +15,11 @@ import {renderEventCardSvg, wrapText} from './image.ts';
 import {discoverCjkFonts, tryRenderSvgPng} from './png.ts';
 
 /**
- * ----------------------------------------------------------------
- * 速報画像QAハーネスのCIゲート。全34種別×7バリアントの
+ * 🧪 速報画像QAハーネスのCIゲート。全34種別×7バリアントの
  * マトリクスに対するSVGチェックは1秒未満で実行される。PNG
  * ラスタライズ（システムCJKフォントで約0.75秒/枚）は
  * scripts/flash-qa.ts / png.test.ts に残し、ここでは純粋なPNG
  * チェックのみを実行する。
- * ----------------------------------------------------------------
  */
 describe('flash image QA matrix', () => {
   test('covers all 34 kinds × 7 variants with unique ids', () => {
@@ -53,10 +51,8 @@ describe('flash image QA matrix', () => {
       if (qaCase.variant === 'normal') {
         expect({id: qaCase.id, issues}).toEqual({id: qaCase.id, issues: []});
       }
-      // ------------------
-      // 長大・敵対的な入力は…で切り捨てられる場合がある（設計上、警告として
+      // ⚠️ 長大・敵対的な入力は…で切り捨てられる場合がある（設計上、警告として
       // 表面化）。それ以外で警告が出てはならない。
-      // ------------------
       for (const issue of issues) {
         expect({id: qaCase.id, code: issue.code}).toEqual({
           id: qaCase.id,
@@ -107,9 +103,7 @@ describe('flash QA checks detect regressions', () => {
         ),
       ),
     ).toContain('error:min-font');
-    // ------------------
-    // 重要度オレンジ上の白は約2.85:1 — 検出されなければならない。
-    // ------------------
+    // 💡 重要度オレンジ上の白は約2.85:1 — 検出されなければならない。
     expect(
       codes(
         card(
@@ -163,9 +157,7 @@ describe('flash QA checks detect regressions', () => {
     png.set(new TextEncoder().encode('IEND'), 56);
     expect(pngInfo(png)).toEqual({width: 1200, height: 675, bytes: 64});
     expect(checkFlashPng(png, {expectedWidth: 1200})).toEqual([]);
-    // ------------------
-    // SVG/PNG整合性：400pxサムネイルは400x225でなければならない。
-    // ------------------
+    // 🖼️ SVG/PNG整合性：400pxサムネイルは400x225でなければならない。
     expect(checkFlashPng(png, {expectedWidth: 400}).map(i => i.code)).toContain(
       'png-dimensions',
     );
@@ -244,9 +236,7 @@ describe('flash QA regressions fixed in the renderer', () => {
         },
         {transition: 'new'},
       );
-      // ------------------
-      // 最初のテキスト要素は種別チップである。
-      // ------------------
+      // 💡 最初のテキスト要素は種別チップである。
       const chip = svg.match(/<text[^>]*fill="([^"]*)"[^>]*>地震<\/text>/);
       expect(chip?.[1]).toBe('#111111');
     }

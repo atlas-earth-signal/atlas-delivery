@@ -2,11 +2,9 @@ import {KINDS, type Kind} from '@atlas-earth-signal/earth-signal-core';
 import type {EventCardInput, EventCardOptions} from './image.ts';
 
 /**
- * ------------------------------------------------------------------
- * 速報画像 QA のケースマトリクス（全正規種別 × 代表的バリアント）。
+ * 🧪 速報画像 QA のケースマトリクス（全正規種別 × 代表的バリアント）。
  * チェック本体は flash-qa.ts。scripts/flash-qa.ts がサンプル生成に、
  * flash-qa.test.ts / embed-qa.ts が CI ゲートとして使う。
- * ------------------------------------------------------------------
  */
 
 export type FlashQaVariant =
@@ -19,9 +17,7 @@ export type FlashQaVariant =
   | 'hostile';
 
 /**
- * ------------------
- * QAマトリクスの7バリアント（通常・長文・位置なし・海外・極端・欠落・敵対的）。
- * ------------------
+ * 🧪 QAマトリクスの7バリアント（通常・長文・位置なし・海外・極端・欠落・敵対的）。
  */
 export const FLASH_QA_VARIANTS: readonly FlashQaVariant[] = [
   'normal',
@@ -34,15 +30,11 @@ export const FLASH_QA_VARIANTS: readonly FlashQaVariant[] = [
 ];
 
 /**
- * ------------------
- * 速報画像QAの1ケース。idはサンプルファイル名の幹になる。
- * ------------------
+ * 🧪 速報画像QAの1ケース。idはサンプルファイル名の幹になる。
  */
 export interface FlashQaCase {
   /**
-   * ------------------
-   * 安定したid、サンプルファイルの幹でもある："<kind>--<variant>"。
-   * ------------------
+   * 📁 安定したid、サンプルファイルの幹でもある："<kind>--<variant>"。
    */
   id: string;
   kind: Kind;
@@ -56,9 +48,7 @@ const ACTION = '周囲の状況を確認し、身の安全を確保してくだ�
 const OUTLOOK = '今後の情報に注意してください。';
 
 /**
- * ------------------
- * 種別ごとの代表的な通常イベント（レンダラー中心のフィクスチャ）。
- * ------------------
+ * 🧪 種別ごとの代表的な通常イベント（レンダラー中心のフィクスチャ）。
  */
 const BASE: Record<Kind, EventCardInput> = {
   quake: {
@@ -454,11 +444,9 @@ function variantCase(
       break;
     }
     case 'extreme':
-      // ------------------
-      // 有限だが馬鹿げた値：上流データが間違っていてもレイアウトが
+      // ⚠️ 有限だが馬鹿げた値：上流データが間違っていてもレイアウトが
       // 壊れてはならない。極近く/日付変更線近くの座標で
       // 地図投影の境界を試す。
-      // ------------------
       event.magnitude = 999.9;
       event.depthKm = 9999;
       event.latitude = 89.9;
@@ -476,10 +464,8 @@ function variantCase(
       options.transition = 'updated';
       break;
     case 'missing':
-      // ------------------
-      // 欠損・不正値：空文字列、null、NaN/Infinity、不正な日付、
+      // 🖼️ 欠損・不正値：空文字列、null、NaN/Infinity、不正な日付、
       // 負の件数。プレースホルダー様のものが描画されてはならない。
-      // ------------------
       event.title = '';
       event.body = null;
       event.region = null;
@@ -501,9 +487,7 @@ function variantCase(
       options.attribution = null;
       break;
     case 'hostile':
-      // ------------------
-      // 絵文字・HTML様文字列・制御文字・双方向制御・孤立サロゲート。
-      // ------------------
+      // 💡 絵文字・HTML様文字列・制御文字・双方向制御・孤立サロゲート。
       event.title = `🚨<script>alert("x")</script> & '引用' 👨‍👩‍👧‍👦 ${base.title}\u0001\u202Eevil\uD800`;
       event.body =
         '🌊<b>避難</b>してください &amp; 身の安全を確保してください。\u0007今後の情報に注意してください。';
@@ -511,18 +495,14 @@ function variantCase(
       options.attribution = '出典: <機関> & "公式"\u0001';
       break;
     default:
-      // ------------------
-      // 型上到達しない。未知バリアントは通常ケースのまま返す。
-      // ------------------
+      // 🧩 型上到達しない。未知バリアントは通常ケースのまま返す。
       break;
   }
   return {id: `${kind}--${variant}`, kind, variant, event, options};
 }
 
 /**
- * ------------------
- * 全マトリクス：34種別 × 7バリアント = 238ケース。
- * ------------------
+ * 💡 全マトリクス：34種別 × 7バリアント = 238ケース。
  */
 export function flashQaCases(): FlashQaCase[] {
   const cases: FlashQaCase[] = [];

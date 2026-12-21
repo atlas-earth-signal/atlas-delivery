@@ -6,12 +6,10 @@ import type {
 import {kindLabel, SEVERITY_COLOR_NUM} from './labels.ts';
 
 /**
- * ------------------
- * Discordライブ投稿: 配信画面の要約を1件のメッセージとして投稿し、
+ * 💬 Discordライブ投稿: 配信画面の要約を1件のメッセージとして投稿し、
  * 一定間隔で編集し続けることで疑似ライブ画面にする。
  * Go Live（画面共有）は公式APIでボットに開放されていないため、
  * 公式の範囲ではこの形が上限になる。
- * ------------------
  */
 
 const SEVERITY_RANK: Record<Severity, number> = {
@@ -46,10 +44,8 @@ function eventTime(event: AtlasEvent): number {
 }
 
 /**
- * ------------------
- * ライブ投稿用Embedを組み立てる。総合警戒レベル、最新地震、
+ * 🌋 ライブ投稿用Embedを組み立てる。総合警戒レベル、最新地震、
  * 警戒情報、情報源の稼働を1枚にまとめる。
- * ------------------
  */
 export function buildLiveEmbed(snapshot: LiveSnapshot) {
   const {events, sources, now} = snapshot;
@@ -131,10 +127,8 @@ export type LiveFetch = (
 ) => Promise<{ok: boolean; status: number; json(): Promise<unknown>}>;
 
 /**
- * ------------------
- * ライブメッセージの投稿・編集。初回は投稿し、以降は同じ
+ * 🚨 ライブメッセージの投稿・編集。初回は投稿し、以降は同じ
  * メッセージを編集する。編集に失敗したら次回に投稿し直す。
- * ------------------
  */
 export class DiscordLivePoster {
   private messageId: string | null = null;

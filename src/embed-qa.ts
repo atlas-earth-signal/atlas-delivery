@@ -8,13 +8,11 @@ import {
 import {flashQaCases} from './flash-qa.ts';
 
 /**
- * ------------------------------------------------------------------
- * Discord embed QAハーネス。速報画像QAと同じケース行列
+ * 🧪 Discord embed QAハーネス。速報画像QAと同じケース行列
  * （全34種別×7変種）でembedを生成し、Discord制限・内部文字列
  * 漏れ・メンション・帰属/免責・タイムスタンプを自動検証する。
  * scripts/embed-qa.ts がサンプルJSONの生成に、embed-qa.test.ts が
  * CIゲートとして使う。実配信は一切しない。
- * ------------------------------------------------------------------
  */
 
 export interface EmbedQaCase {
@@ -29,9 +27,7 @@ const describeSource = (sourceId: string) => ({
 });
 
 /**
- * ------------------
- * embed1件の検証（制限・漏れ・必須要素）。
- * ------------------
+ * ✅ embed1件の検証（制限・漏れ・必須要素）。
  */
 export function checkEmbed(embed: DiscordEmbed): string[] {
   const issues: string[] = [];
@@ -81,10 +77,8 @@ export function checkEmbed(embed: DiscordEmbed): string[] {
     issues.push('image url is not a safe attachment reference');
   }
   const text = JSON.stringify(embed);
-  // ------------------
-  // URLのクエリ文字列（?a=b）を内部文字列の漏れと誤判定しないよう、
+  // ✅ URLのクエリ文字列（?a=b）を内部文字列の漏れと誤判定しないよう、
   // URL部分を除いてから key=value 形式を探す。
-  // ------------------
   const withoutUrls = text
     .replace(/attachment:\/\/[A-Za-z0-9._-]+/g, '')
     .replace(/https?:\/\/[^"\s]+/g, '');
@@ -98,9 +92,7 @@ export function checkEmbed(embed: DiscordEmbed): string[] {
     issues.push('mention not neutralized');
   }
   if (
-    // ------------------
-    // 制御文字の検出・除去自体が目的のため許容する
-    // ------------------
+    // 💡 制御文字の検出・除去自体が目的のため許容する
     // eslint-disable-next-line no-control-regex
     /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u202A-\u202E\u2066-\u2069]/.test(
       text,
@@ -119,9 +111,7 @@ export function checkEmbed(embed: DiscordEmbed): string[] {
 }
 
 /**
- * ------------------
- * 全ケースのembed生成と検証。
- * ------------------
+ * ✅ 全ケースのembed生成と検証。
  */
 export function runEmbedQa(): EmbedQaCase[] {
   const cases: EmbedQaCase[] = flashQaCases().map(qaCase => {
