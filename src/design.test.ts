@@ -3,8 +3,10 @@ import {describe, test} from 'node:test';
 import {expect} from 'expect';
 import {DISTRIBUTION_COLORS} from './quake-map.ts';
 import {
+  damDischargeLabelOf,
   epicenterIconSvg,
   epicenterVariantOf,
+  factChips,
   FLASH_IMAGE_KINDS,
   INTENSITY_COLORS,
   INTENSITY_MINI_COLORS,
@@ -260,5 +262,215 @@ describe('reference design', () => {
         metadata: {level: 1},
       })?.color,
     ).toBe('#E0E0E0');
+  });
+
+  test('outage change wins over active/resolved status', () => {
+    // ⚡ 集約側は status:'active'|'resolved' と change（差分区分）を
+    // 両方持つ。statusを先に読むとchangeが失われ戸数比較で
+    // 再判定してしまう（不明が新規になる等）。
+    const entries = parseOutageMunicipalities({
+      kind: 'power-outage',
+      title: '停電情報',
+      severity: 'medium',
+      metadata: {
+        outageMunicipalities: [
+          {
+            name: '甲市',
+            prefecture: '千葉県',
+            households: 100,
+            previousHouseholds: 50,
+            status: 'active',
+            change: 'decreased',
+          },
+          {
+            name: '乙市',
+            prefecture: '千葉県',
+            households: 100,
+            previousHouseholds: null,
+            status: 'active',
+            change: 'unknown',
+          },
+          {
+            name: '丙市',
+            prefecture: '千葉県',
+            households: 100,
+            previousHouseholds: 100,
+            status: 'active',
+            change: 'new',
+          },
+          {
+            name: '丁市',
+            prefecture: '千葉県',
+            households: 0,
+            previousHouseholds: 100,
+            status: 'resolved',
+            change: 'recovered',
+          },
+        ],
+      },
+    });
+    expect(entries.map(e => e.status)).toEqual([
+      'decreased',
+      'unknown',
+      'new',
+      'recovered',
+    ]);
+    expect(
+      outageStatusOf({
+        households: 100,
+        previousHouseholds: null,
+        status: 'active',
+        change: 'unknown',
+      }),
+    ).toBe('unknown');
+  });
+
+  test('outage card reads companyName/reportedAt and keeps 500 rows', () => {
+    const municipalities = Array.from({length: 500}, (_, i) => ({
+      name: `対象市${i + 1}`,
+      prefecture: '千葉県',
+      households: 500 - i,
+      previousHouseholds: null,
+      status: 'active',
+      change: 'ongoing',
+    }));
+    const event: EventCardInput = {
+      kind: 'power-outage',
+      title: '停電情報',
+      severity: 'high',
+      occurredAt: '2026-12-14T00:00:00.000Z',
+      metadata: {
+        outageMunicipalities: municipalities,
+        outageScope: {
+          companyName: '東京電力パワーグリッド株式会社',
+          totalHouseholds: 125250,
+          reportedAt: '2026-12-14T07:15:00.000Z',
+        },
+      },
+    };
+    expect(parseOutageMunicipalities(event)).toHaveLength(500);
+    const svg = renderEventCardSvg(event);
+    expect(svg).toContain('東京電力管内 停電情報');
+    expect(svg).toContain('東京電力パワーグリッド株式会社');
+    // 🕐 reportedAt（07:15Z = 16:15 JST）を優先する。
+    expect(svg).toContain('16:15 現在');
+    // ⚡ 500件中7件表示なので「ほか493市区町村」。
+    expect(svg).toContain('ほか493市区町村');
+  });
+
+  test('typhoon, river and dam metadata reach primary metric and chips', () => {
+    const chipsOf = (event: EventCardInput, headline: string) =>
+      factChips(event, headline, null, primaryMetricOf(event), true).map(
+        c => `${c.label}:${c.value}`,
+      );
+    // 🌀 中心気圧が主指標でも最大風速・瞬間風速・名前はチップに出る。
+    const typhoon: EventCardInput = {
+      kind: 'typhoon',
+      title: '台風第21号 沖縄県宮古島地方に接近',
+      region: '沖縄県宮古島地方',
+      severity: 'high',
+      metadata: {
+        typhoonName: 'モーラコット',
+        typhoonNumber: 21,
+        centralPressureHpa: 940,
+        maxWindSpeedMs: 45,
+        maxGustSpeedMs: 65,
+      },
+    };
+    expect(primaryMetricOf(typhoon)?.value).toBe('940hPa');
+    expect(chipsOf(typhoon, '台風第21号')).toEqual(
+      expect.arrayContaining([
+        '台風:モーラコット',
+        '最大風速:45m/s',
+        '最大瞬間風速:65m/s',
+      ]),
+    );
+    expect(renderEventCardSvg(typhoon)).toContain('最大瞬間風速');
+    // 🌊 観測所・河川名・氾濫危険水位がチップに出る。
+    const river: EventCardInput = {
+      kind: 'river',
+      title: '氾濫注意情報 新潟県信濃川',
+      region: '新潟県信濃川',
+      severity: 'medium',
+      metadata: {
+        state: '氾濫注意水位超過',
+        levelM: 4.82,
+        stationName: '長岡',
+        riverName: '信濃川',
+        floodDangerLevelM: 5.24,
+        evacuationJudgmentLevelM: 5.0,
+      },
+    };
+    expect(chipsOf(river, '氾濫注意情報')).toEqual(
+      expect.arrayContaining([
+        '観測所:信濃川・長岡',
+        '氾濫危険水位:5.24m',
+        '避難判断水位:5.00m',
+      ]),
+    );
+    // 💡 ダム名・河川名・放流量・貯水位・流入量がチップに出る。
+    const dam: EventCardInput = {
+      kind: 'dam',
+      title: '放流通知 高知県早明浦ダム',
+      region: '高知県早明浦ダム',
+      severity: 'medium',
+      metadata: {
+        name: '早明浦ダム',
+        stationName: '早明浦ダム',
+        riverName: '吉野川',
+        storageLevel: 325.4,
+        storageRate: 82.5,
+        inflow: 120.5,
+        outflow: 100.2,
+        discharging: true,
+      },
+    };
+    expect(primaryMetricOf(dam)?.value).toBe('82.5%');
+    expect(chipsOf(dam, '放流通知')).toEqual(
+      expect.arrayContaining([
+        'ダム:吉野川・早明浦',
+        '放流量:100.2m³/s',
+        '貯水位:325.4m',
+        '流入量:120.5m³/s',
+      ]),
+    );
+  });
+
+  test('dam discharge unknown is not asserted as no discharge', () => {
+    // 💡 取り込み側は放流量不明でも discharging:false を入れる。
+    expect(damDischargeLabelOf({discharging: false, outflow: null})).toBe(
+      '放流状況不明',
+    );
+    expect(damDischargeLabelOf({discharging: false})).toBe('放流状況不明');
+    expect(damDischargeLabelOf({discharging: false, outflow: 0})).toBe(
+      '放流なし',
+    );
+    expect(damDischargeLabelOf({discharging: true, outflow: null})).toBe(
+      '放流中',
+    );
+    expect(damDischargeLabelOf({})).toBeNull();
+    const unknown: EventCardInput = {
+      kind: 'dam',
+      title: 'ダム情報',
+      severity: 'info',
+      metadata: {discharging: false, outflow: null, storageRate: null},
+    };
+    expect(primaryMetricOf(unknown)).toMatchObject({
+      label: '放流状況',
+      value: '放流状況不明',
+    });
+    const svg = renderEventCardSvg({
+      ...unknown,
+      metadata: {
+        name: '早明浦ダム',
+        riverName: '吉野川',
+        storageRate: 82.5,
+        inflow: 120.5,
+        outflow: null,
+        discharging: false,
+      },
+    });
+    expect(svg).toContain('放流状況不明');
+    expect(svg).not.toContain('放流なし');
   });
 });

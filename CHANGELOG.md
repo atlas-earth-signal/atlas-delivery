@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased
+
+- Document safe defaults (dry-run delivery, flash image attachment
+  off by default for all 34 kinds, PNG/SVG fallback) and add
+  `docs/known-limitations.md`.
+- Outage card: prefer the aggregated `change` over `status`
+  (`active`/`resolved`), keep `change: 'unknown'` as unknown instead
+  of re-deriving it from household counts, read
+  `outageScope.companyName` / `outageScope.reportedAt`, and raise the
+  municipality cap to 500 to match the aggregator so the
+  "ほか○市区町村" count is not understated.
+- Typhoon, river, and dam cards now surface their metadata
+  (typhoon name/number and max/gust wind, station/river names and
+  flood-danger level, dam name/river, storage level, inflow and
+  outflow) in the primary metric or fact chips.
+- Dam discharge is no longer asserted as "放流なし" when the outflow
+  is unknown (`discharging: false` with no outflow now renders as
+  "放流状況不明").
+- Flash QA normal cases for typhoon, river, dam, and power outage
+  now carry representative metadata.
+
 ## 0.1.0
 
 - Initial release.

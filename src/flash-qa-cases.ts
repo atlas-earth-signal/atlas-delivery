@@ -102,6 +102,14 @@ const BASE: Record<Kind, EventCardInput> = {
     severity: 'high',
     latitude: 24.8,
     longitude: 125.3,
+    // 🌀 取り込み側の台風諸元（名前・号数・気圧・風速）を代表値で入れる。
+    metadata: {
+      typhoonName: 'モーラコット',
+      typhoonNumber: 21,
+      centralPressureHpa: 940,
+      maxWindSpeedMs: 45,
+      maxGustSpeedMs: 65,
+    },
   },
   flood: {
     kind: 'flood',
@@ -168,6 +176,15 @@ const BASE: Record<Kind, EventCardInput> = {
     severity: 'medium',
     latitude: 37.9,
     longitude: 139.0,
+    // 🌊 取り込み側の河川諸元（観測所・河川名・基準水位）を入れる。
+    metadata: {
+      state: '氾濫注意水位超過',
+      levelM: 4.82,
+      stationName: '長岡',
+      riverName: '信濃川',
+      floodDangerLevelM: 5.24,
+      evacuationJudgmentLevelM: 5.0,
+    },
   },
   dam: {
     kind: 'dam',
@@ -177,6 +194,17 @@ const BASE: Record<Kind, EventCardInput> = {
     severity: 'medium',
     latitude: 33.75,
     longitude: 133.58,
+    // 💡 取り込み側のダム諸元（名称・河川名・貯水・流入・放流）を入れる。
+    metadata: {
+      name: '早明浦ダム',
+      stationName: '早明浦ダム',
+      riverName: '吉野川',
+      storageLevel: 325.4,
+      storageRate: 82.5,
+      inflow: 120.5,
+      outflow: 100.2,
+      discharging: true,
+    },
   },
   heat: {
     kind: 'heat',
@@ -225,7 +253,41 @@ const BASE: Record<Kind, EventCardInput> = {
     severity: 'medium',
     latitude: 35.6,
     longitude: 140.1,
-    metadata: {households: 12500},
+    // ⚡ 集約側の停電metadata（statusは継続／復旧、changeが差分区分）。
+    metadata: {
+      households: 12500,
+      outageMunicipalities: [
+        {
+          name: '千葉市',
+          prefecture: '千葉県',
+          households: 8000,
+          previousHouseholds: 6000,
+          status: 'active',
+          change: 'increased',
+        },
+        {
+          name: '船橋市',
+          prefecture: '千葉県',
+          households: 3000,
+          previousHouseholds: 5000,
+          status: 'active',
+          change: 'decreased',
+        },
+        {
+          name: '市川市',
+          prefecture: '千葉県',
+          households: 1500,
+          previousHouseholds: null,
+          status: 'active',
+          change: 'unknown',
+        },
+      ],
+      outageScope: {
+        companyName: '東京電力パワーグリッド株式会社',
+        totalHouseholds: 12500,
+        reportedAt: OCCURRED,
+      },
+    },
   },
   'telecom-outage': {
     kind: 'telecom-outage',

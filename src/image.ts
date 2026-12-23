@@ -96,6 +96,8 @@ export {
 } from './outage-card.ts';
 export {
   changeNoteOf,
+  damDischargeLabelOf,
+  factChips,
   fitSupplement,
   guidanceSentences,
   headlineOf,
@@ -107,6 +109,7 @@ export {
   supplementSentences,
   timeLabelOf,
   type EventCardInput,
+  type FactChip,
   type PrimaryMetric,
 } from './card-content.ts';
 export {highlightedPrefectures, intensityAreasOf} from './card-map.ts';
@@ -456,6 +459,11 @@ export function renderEventCardSvg(
       対象地域: 'Area',
       中心気圧: 'Pressure',
       最大風速: 'Max Wind',
+      最大瞬間風速: 'Max Gust',
+      台風: 'Typhoon',
+      観測所: 'Station',
+      河川: 'River',
+      ダム: 'Dam',
       '暑さ指数（WBGT）': 'WBGT',
       貯水率: 'Storage',
       放流量: 'Discharge',
@@ -534,7 +542,9 @@ export function renderEventCardSvg(
       const cy = panelY + Math.floor(i / cols) * (chipH + 12);
       const iconW = fact.icon ? 48 : 0;
       const chipLabel = fitFont(fact.label, chipW2 - 24 - iconW, 19, 16);
-      const chipValue = fitFont(fact.value, chipW2 - 24 - iconW, 30, 18);
+      // 💡 長い名称チップ（河川・ダム名等）が枠からはみ出さないよう
+      // 最小フォント規則（16px）まで縮小を許す。
+      const chipValue = fitFont(fact.value, chipW2 - 24 - iconW, 30, 16);
       parts.push(
         `<rect x="${cx.toFixed(0)}" y="${cy}" width="${chipW2.toFixed(0)}" height="${chipH}" ` +
           'rx="10" fill="#111318" stroke="#3a3f47"/>',

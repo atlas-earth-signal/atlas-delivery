@@ -12,7 +12,13 @@ import {
   VOLCANO_LEVEL_TEXT_COLORS,
 } from './intensity.ts';
 import {severityColorOf} from './labels.ts';
-import {capCodePoints, cleanText, stripPictographs, wrapText} from './text.ts';
+import {
+  capCodePoints,
+  cleanText,
+  stripPictographs,
+  textEm,
+  wrapText,
+} from './text.ts';
 
 /**
  * 🖼️ 速報カードの「何を載せるか」：見出し導出、主要指標、事実チップ、
@@ -461,6 +467,49 @@ export interface PrimaryMetric {
   icon?: {type: 'intensity' | 'volcano'; value: string | number};
 }
 
+// 💡 metadata数値の妥当性範囲（範囲外・非数値は値なしとして省略）。
+function rangedValue(value: unknown, min: number, max: number): number | null {
+  const v = finiteNumber(value);
+  return v !== null && v >= min && v <= max ? v : null;
+}
+
+// 💡 metadata文字列の安全な取り出し（最初の空でない値）。
+function metaText(
+  m: Record<string, unknown>,
+  keys: string[],
+  max = 40,
+): string {
+  for (const key of keys) {
+    if (typeof m[key] === 'string') {
+      const text = cleanText(m[key] as string, max);
+      if (text) return text;
+    }
+  }
+  return '';
+}
+
+// 💡 諸元の数値表記（整数はそのまま、小数は末尾ゼロを落とす）。
+function formatMeasure(value: number): string {
+  return Number.isInteger(value)
+    ? String(value)
+    : value.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+}
+
+/**
+ * 💡 ダムの放流状況表示。取り込み側は放流量が不明（outflowが
+ * null）でも discharging:false を入れるため、falseだけでは
+ * 「放流なし」と断定できない。放流量が実測できた場合だけ
+ * 放流中／放流なしを言い、false単独は「放流状況不明」とする。
+ * trueは放流量が正だった場合にしか立たないため放流中と言える。
+ */
+export function damDischargeLabelOf(m: Record<string, unknown>): string | null {
+  const outflow = rangedValue(m.outflow, 0, 100000);
+  if (outflow !== null) return outflow > 0 ? '放流中' : '放流なし';
+  if (m.discharging === true) return '放流中';
+  if (m.discharging === false) return '放流状況不明';
+  return null;
+}
+
 /**
  * 🌊 種別ごとに読者が最初に見るべき1つの数値。イベントに存在する
  * 値（または津波の高さについては本文に逐語で述べられた値）のみを
@@ -718,14 +767,33 @@ export function primaryMetricOf(event: EventCardInput): PrimaryMetric | null {
         return metric('中心気圧', `${Math.round(pressureValue)}hPa`);
       }
       const wind =
-        ranged(m.maxWindMs, 0, 120) ??
         ranged(m.maxWindSpeedMs, 0, 120) ??
+        ranged(m.maxWindMs, 0, 120) ??
         ranged(m.windSpeedMs, 0, 120);
       const windBody = bodyText.match(/最大風速は?\s*(\d+(?:\.\d+)?)\s*m/);
       const windValue =
         wind ?? (windBody ? ranged(Number(windBody[1]), 0, 120) : null);
       if (windValue !== null) {
-        return metric('最大風速', `${windValue}m/s`);
+        return metric('最大風速', `${formatMeasure(windValue)}m/s`);
+      }
+      const gust =
+        ranged(m.maxGustSpeedMs, 0, 150) ?? ranged(m.gustSpeedMs, 0, 150);
+      if (gust !== null) {
+        return metric('最大瞬間風速', `${formatMeasure(gust)}m/s`);
+      }
+      // 🌀 諸元が無い場合は台風の号数・名前自体を主指標にする。
+      const number = ranged(m.typhoonNumber, 1, 99);
+      const name = metaText(m, ['typhoonName']);
+      if (number !== null || name) {
+        return metric(
+          '台風',
+          [
+            number !== null && Number.isInteger(number) ? `第${number}号` : '',
+            name,
+          ]
+            .filter(Boolean)
+            .join(' '),
+        );
       }
       break;
     }
@@ -739,16 +807,25 @@ export function primaryMetricOf(event: EventCardInput): PrimaryMetric | null {
       if (levelM !== null) {
         return metric('河川水位', `${levelM.toFixed(2)}m`);
       }
+      // 🌊 水位が無い場合は観測所・河川名自体を主指標にする。
+      const station = metaText(m, ['stationName']);
+      const river = metaText(m, ['riverName']);
+      if (station) return metric('観測所', station);
+      if (river) return metric('河川', river);
       break;
     }
     case 'dam': {
       const rate = ranged(m.storageRate, 0, 120);
-      if (rate !== null) return metric('貯水率', `${rate}%`);
+      if (rate !== null) return metric('貯水率', `${formatMeasure(rate)}%`);
       const outflow = ranged(m.outflow, 0, 100000);
-      if (outflow !== null) return metric('放流量', `${outflow}m³/s`);
-      if (typeof m.discharging === 'boolean') {
-        return metric('放流状況', m.discharging ? '放流中' : '放流なし');
+      if (outflow !== null) {
+        return metric('放流量', `${formatMeasure(outflow)}m³/s`);
       }
+      const discharge = damDischargeLabelOf(m);
+      if (discharge) return metric('放流状況', discharge);
+      // 💡 諸元が無い場合はダム名自体を主指標にする。
+      const damName = metaText(m, ['name', 'stationName']);
+      if (damName) return metric('ダム', damName);
       break;
     }
     case 'tide':
@@ -861,6 +938,143 @@ export function factChips(
   const chips: FactChip[] = [];
   const m = event.metadata ?? {};
   const region = summarizeRegion(event.region);
+  // 🌀 台風・河川・ダムの諸元は主指標で言い切れない分をチップで
+  // 補う。地域チップより優先し、チップ枠（4件）の中で
+  // 名称と代表数値がそろう順に並べる。終了状態では継続中の
+  // 諸元を出さない。
+  if (!isClosedCardEvent(event) && event.kind === 'typhoon') {
+    const number = rangedValue(m.typhoonNumber, 1, 99);
+    const name = metaText(m, ['typhoonName']);
+    const shown = `${headline} ${subtitle ?? ''} ${primary?.value ?? ''}`;
+    const identity = [
+      number !== null &&
+      Number.isInteger(number) &&
+      !shown.includes(`第${number}号`)
+        ? `第${number}号`
+        : '',
+      name && !shown.includes(name) ? name : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+    if (identity) chips.push({label: '台風', value: identity});
+    const wind =
+      rangedValue(m.maxWindSpeedMs, 0, 120) ??
+      rangedValue(m.maxWindMs, 0, 120) ??
+      rangedValue(m.windSpeedMs, 0, 120);
+    if (wind !== null && primary?.label !== '最大風速') {
+      chips.push({label: '最大風速', value: `${formatMeasure(wind)}m/s`});
+    }
+    const gust =
+      rangedValue(m.maxGustSpeedMs, 0, 150) ??
+      rangedValue(m.gustSpeedMs, 0, 150);
+    if (gust !== null && primary?.label !== '最大瞬間風速') {
+      chips.push({
+        label: '最大瞬間風速',
+        value: `${formatMeasure(gust)}m/s`,
+      });
+    }
+    const pressure =
+      rangedValue(m.centralPressureHpa, 800, 1100) ??
+      rangedValue(m.pressureHpa, 800, 1100) ??
+      rangedValue(m.centralPressure, 800, 1100);
+    if (pressure !== null && primary?.label !== '中心気圧') {
+      chips.push({
+        label: '中心気圧',
+        value: `${Math.round(pressure)}hPa`,
+      });
+    }
+  }
+  if (!isClosedCardEvent(event) && event.kind === 'river') {
+    const station = metaText(m, ['stationName']);
+    const river = metaText(m, ['riverName']);
+    // 🌊 河川名・観測所名は枠に収まれば1チップにまとめ、長ければ
+    // 分ける（分けた場合は後順のチップが枠から落ちる）。
+    if (station && river && station !== river) {
+      const combined = `${river}・${station}`;
+      if (textEm(combined) <= 6.5) {
+        chips.push({label: '観測所', value: combined});
+      } else {
+        chips.push({label: '河川', value: river});
+        chips.push({label: '観測所', value: station});
+      }
+    } else if (station && primary?.label !== '観測所') {
+      chips.push({label: '観測所', value: station});
+    } else if (river && primary?.label !== '河川') {
+      chips.push({label: '河川', value: river});
+    }
+    const danger =
+      rangedValue(m.floodDangerLevelM, -100, 1000) ??
+      rangedValue(m.dangerLevelM, -100, 1000);
+    if (danger !== null) {
+      chips.push({
+        label: '氾濫危険水位',
+        value: `${danger.toFixed(2)}m`,
+      });
+    }
+    const levelM = rangedValue(m.levelM, -100, 1000);
+    if (
+      levelM !== null &&
+      primary?.label !== '河川水位' &&
+      !primary?.label.startsWith('水位 ')
+    ) {
+      chips.push({label: '水位', value: `${levelM.toFixed(2)}m`});
+    }
+    const evacuation = rangedValue(m.evacuationJudgmentLevelM, -100, 1000);
+    if (evacuation !== null) {
+      chips.push({
+        label: '避難判断水位',
+        value: `${evacuation.toFixed(2)}m`,
+      });
+    }
+  }
+  if (!isClosedCardEvent(event) && event.kind === 'dam') {
+    // 💡 取り込み側は name と stationName に同じダム名を入れる。
+    const damName = metaText(m, ['name', 'stationName']);
+    const river = metaText(m, ['riverName']);
+    if (damName && river && damName !== river) {
+      // 💡 ラベルが「ダム」なので末尾の「ダム」は落として収める。
+      const combined = `${river}・${damName.replace(/ダム$/, '')}`;
+      if (textEm(combined) <= 7) {
+        chips.push({label: 'ダム', value: combined});
+      } else {
+        chips.push({label: 'ダム', value: damName});
+        chips.push({label: '河川', value: river});
+      }
+    } else if (damName && primary?.label !== 'ダム') {
+      chips.push({label: 'ダム', value: damName});
+    } else if (river) {
+      chips.push({label: '河川', value: river});
+    }
+    const rate = rangedValue(m.storageRate, 0, 200);
+    if (rate !== null && primary?.label !== '貯水率') {
+      chips.push({label: '貯水率', value: `${formatMeasure(rate)}%`});
+    }
+    const outflow = rangedValue(m.outflow, 0, 100000);
+    if (outflow !== null && primary?.label !== '放流量') {
+      chips.push({
+        label: '放流量',
+        value: `${formatMeasure(outflow)}m³/s`,
+      });
+    } else if (outflow === null && primary?.label !== '放流状況') {
+      // 💡 放流量不明時は「放流なし」と断定せず不明と出す。
+      const discharge = damDischargeLabelOf(m);
+      if (discharge) chips.push({label: '放流状況', value: discharge});
+    }
+    const storageLevel = rangedValue(m.storageLevel, -1000, 10000);
+    if (storageLevel !== null) {
+      chips.push({
+        label: '貯水位',
+        value: `${formatMeasure(storageLevel)}m`,
+      });
+    }
+    const inflow = rangedValue(m.inflow, 0, 100000);
+    if (inflow !== null) {
+      chips.push({
+        label: '流入量',
+        value: `${formatMeasure(inflow)}m³/s`,
+      });
+    }
+  }
   if (
     region &&
     !headline.includes(region) &&

@@ -31,10 +31,12 @@ export interface OutageCardOptions {
 }
 
 /**
- * ⚡ 市区町村ごとの停電状態。
+ * ⚡ 市区町村ごとの停電状態。unknownは差分区分が不明な場合
+ * （集約側のchange:'unknown'）で、戸数比較で新規等へ
+ * 再判定しない。
  */
 export type OutageStatus =
-  'new' | 'increased' | 'decreased' | 'recovered' | 'ongoing';
+  'new' | 'increased' | 'decreased' | 'recovered' | 'ongoing' | 'unknown';
 
 /**
  * ⚡ 停電カードに載せる市区町村1件分。
@@ -54,6 +56,7 @@ const STATUS_LABEL: Record<OutageStatus, string> = {
   decreased: '減少',
   recovered: '復旧',
   ongoing: '継続',
+  unknown: '不明',
 };
 
 const STATUS_BADGE: Record<OutageStatus, {fill: string; fg: string}> = {
@@ -62,7 +65,12 @@ const STATUS_BADGE: Record<OutageStatus, {fill: string; fg: string}> = {
   decreased: {fill: '#9ca3af', fg: '#111111'},
   recovered: {fill: '#147a3d', fg: '#ffffff'},
   ongoing: {fill: '#3a3f47', fg: '#ffffff'},
+  unknown: {fill: '#3a3f47', fg: '#ffffff'},
 };
+
+// ⚡ 市区町村一覧の上限。集約側（server）の上限500件と揃え、
+// 「ほか○市区町村」が切り捨てで過少にならないようにする。
+const MAX_OUTAGE_MUNICIPALITIES = 500;
 
 interface OperatorInfo {
   short: string;
@@ -203,22 +211,27 @@ function statusOf(value: unknown): OutageStatus | null {
   if (['recovered', 'restored', 'resolved', '復旧', '解除'].includes(v))
     return 'recovered';
   if (['ongoing', 'continuing', '継続'].includes(v)) return 'ongoing';
+  if (['unknown', '不明'].includes(v)) return 'unknown';
   return null;
 }
 
 /**
- * ⚡ 市区町村1件の状態判定。明示statusを優先し、無ければ
- * 前回戸数との比較、戸数0は復旧とする。
+ * ⚡ 市区町村1件の状態判定。集約側の差分区分changeを最優先し、
+ * 次に明示status、無ければ前回戸数との比較、戸数0は復旧とする。
+ * 集約側のstatusは継続／復旧（active/resolved）しか表さないため、
+ * statusを先に読むとchange（増加・減少・新規・不明）が失われ
+ * 戸数比較で再判定してしまう。
  */
 export function outageStatusOf(entry: {
   households: number | null;
   previousHouseholds: number | null;
   status?: unknown;
+  change?: unknown;
   closed?: boolean;
 }): OutageStatus {
   if (entry.closed) return 'recovered';
   if (entry.households === 0) return 'recovered';
-  const explicit = statusOf(entry.status);
+  const explicit = statusOf(entry.change) ?? statusOf(entry.status);
   if (explicit) return explicit;
   const prev = entry.previousHouseholds;
   const cur = entry.households;
@@ -278,7 +291,7 @@ export function parseOutageMunicipalities(
         : null;
   if (rawList) {
     const out: OutageMunicipality[] = [];
-    for (const item of rawList.slice(0, 200)) {
+    for (const item of rawList.slice(0, MAX_OUTAGE_MUNICIPALITIES)) {
       if (!item || typeof item !== 'object') continue;
       const rec = item as Record<string, unknown>;
       const name = textField(rec, ['name', 'municipality', 'city'], 40);
@@ -299,7 +312,9 @@ export function parseOutageMunicipalities(
         status: outageStatusOf({
           households: cur.households,
           previousHouseholds: prev.households,
-          status: rec.status ?? rec.state ?? rec.change,
+          // ⚡ change（差分区分）をstatus（継続／復旧）より優先する。
+          change: rec.change,
+          status: rec.status ?? rec.state,
           closed,
         }),
       });
@@ -348,7 +363,8 @@ export function parseOutageMunicipalities(
       status: outageStatusOf({
         households: cur.households,
         previousHouseholds: prev.households,
-        status: m.outageStatus ?? m.change,
+        change: m.change,
+        status: m.outageStatus ?? m.status,
         closed,
       }),
     },
@@ -362,8 +378,16 @@ function operatorOf(
 ): OperatorInfo | null {
   const scope = scopeOf(event);
   const candidates = [
-    textField(scope, ['operator', 'operatorName', 'provider', 'company']),
+    // ⚡ 集約側は outageScope.companyName に事業者名を入れる。
+    textField(scope, [
+      'companyName',
+      'operator',
+      'operatorName',
+      'provider',
+      'company',
+    ]),
     textField(event.metadata ?? {}, [
+      'companyName',
       'operator',
       'operatorName',
       'provider',
@@ -507,13 +531,25 @@ export function renderOutageCardSvg(
   const title = scopeLabel ? `${scopeLabel} 停電情報` : '停電情報';
   const operatorName =
     operator?.full ||
-    textField(scope, ['operator', 'operatorName'], 60) ||
-    textField(event.metadata ?? {}, ['operator', 'operatorName'], 60) ||
+    textField(scope, ['companyName', 'operator', 'operatorName'], 60) ||
+    textField(
+      event.metadata ?? {},
+      ['companyName', 'operator', 'operatorName'],
+      60,
+    ) ||
     cleanText(opts.sourceName, 60) ||
     '電力会社';
-  const whenParts = jstParts(
-    event.updatedAt ?? event.occurredAt ?? event.firstSeenAt,
-  );
+  // 🕐 集約側の報告時刻（outageScope.reportedAt）を優先する。
+  // 読めない値の場合はイベント時刻へ落とす。
+  const reportedAt =
+    typeof scope.reportedAt === 'string'
+      ? scope.reportedAt
+      : typeof event.metadata?.reportedAt === 'string'
+        ? event.metadata.reportedAt
+        : null;
+  const whenParts =
+    jstParts(reportedAt) ??
+    jstParts(event.updatedAt ?? event.occurredAt ?? event.firstSeenAt);
   const whenText = whenParts
     ? `${whenParts.date.replace(/\//g, '年').replace(/年(\d+)$/, '月$1日')} ${whenParts.time} 現在`
     : '日時不明';
@@ -781,10 +817,16 @@ export function renderOutageCardSvg(
     );
   });
   let noteY = 124 + shown.length * 54 + 18;
-  if (entries.length > maxRows) {
+  // ⚡ 総市区町村数が別途渡されていればそれを正とし、一覧の
+  // 切り捨てで「ほか○市区町村」が過少にならないようにする。
+  const declaredTotal = countOf(
+    scope.totalMunicipalities ?? scope.municipalityCount,
+  );
+  const totalMunicipalities = Math.max(entries.length, declaredTotal ?? 0);
+  if (totalMunicipalities > maxRows) {
     parts.push(
       `<text x="832" y="${noteY}" font-size="19" font-weight="bold" ` +
-        `fill="#d7dde6">ほか${entries.length - maxRows}市区町村</text>`,
+        `fill="#d7dde6">ほか${totalMunicipalities - maxRows}市区町村</text>`,
     );
     noteY += 34;
   }
