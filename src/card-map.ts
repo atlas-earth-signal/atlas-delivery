@@ -1,7 +1,6 @@
 import {JP_CITIES, japanPrefectures, worldRings} from './geo-data.ts';
 import {
   INTENSITY_COLORS,
-  INTENSITY_LABELS,
   INTENSITY_ORDER,
   maxIntensityOf,
   normalizeIntensity,
@@ -11,6 +10,11 @@ import {
   prefectureAtPoint,
   prefectureBorderSegmentsIn,
 } from './municipality.ts';
+import {
+  epicenterIconSvg,
+  epicenterVariantOf,
+  intensityIconSvg,
+} from './icons.ts';
 import {cleanText, escapeXml, fitFont, textEm} from './text.ts';
 import {
   finiteNumber,
@@ -204,20 +208,26 @@ export function highlightedPrefectures(event: EventCardInput): string[] {
   return [...out];
 }
 
-function epicentreMarker(cx: number, cy: number, r: number): string {
-  const parts = [3.2, 2.1, 1.15].map(
-    k =>
-      `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(r * k).toFixed(1)}" ` +
-      'fill="none" stroke="#e74c3c" stroke-width="2" stroke-opacity="0.35"/>',
-  );
+function epicentreMarker(
+  event: EventCardInput,
+  cx: number,
+  cy: number,
+  r: number,
+): string {
+  const variant = epicenterVariantOf(event);
+  const parts: string[] = [];
+  // 🌋 通常・EEW震源は同心円で位置を強調し、中心は参照アイコン。
+  if (variant === 'epicenter' || variant === 'destination') {
+    for (const k of [2.6, 1.8]) {
+      parts.push(
+        `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(r * k).toFixed(1)}" ` +
+          'fill="none" stroke="#e03020" stroke-width="2" stroke-opacity="0.35"/>',
+      );
+    }
+  }
+  const size = r * 2.4;
   parts.push(
-    `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(r * 0.72).toFixed(1)}" ` +
-      'fill="#ffffff" fill-opacity="0.75" stroke="#c0392b" stroke-width="2.5"/>',
-    '<g stroke="#c0392b" stroke-width="4.5" stroke-linecap="round">' +
-      `<line x1="${(cx - r * 0.42).toFixed(1)}" y1="${(cy - r * 0.42).toFixed(1)}" ` +
-      `x2="${(cx + r * 0.42).toFixed(1)}" y2="${(cy + r * 0.42).toFixed(1)}"/>` +
-      `<line x1="${(cx - r * 0.42).toFixed(1)}" y1="${(cy + r * 0.42).toFixed(1)}" ` +
-      `x2="${(cx + r * 0.42).toFixed(1)}" y2="${(cy - r * 0.42).toFixed(1)}"/></g>`,
+    epicenterIconSvg(variant, {x: cx - size / 2, y: cy - size / 2, size}),
   );
   return parts.join('');
 }
@@ -248,28 +258,28 @@ function scaleBar(view: MapView): {svg: string; bbox: BBox} {
   const x = view.x + view.w - w - 14;
   const y = view.y + view.h - 16;
   const svg =
-    '<g font-size="16" fill="#33475c">' +
+    '<g font-size="16" fill="#ffffff">' +
     `<rect x="${x - 6}" y="${y - 22}" width="${w + 12}" height="32" rx="5" ` +
-    'fill="#ffffff" fill-opacity="0.85"/>' +
-    `<rect x="${x}" y="${y - 5}" width="${w / 2}" height="5" fill="#33475c"/>` +
+    'fill="#111318" fill-opacity="0.88" stroke="#3a3f47"/>' +
+    `<rect x="${x}" y="${y - 5}" width="${w / 2}" height="5" fill="#ffffff"/>` +
     `<rect x="${x + w / 2}" y="${y - 5}" width="${w / 2}" height="5" ` +
-    'fill="#ffffff" stroke="#33475c" stroke-width="0.8"/>' +
+    'fill="#111318" stroke="#d7dde6" stroke-width="0.8"/>' +
     `<text x="${x + w / 2}" y="${y - 10}" font-weight="bold" text-anchor="middle">${nice}km</text></g>`;
   return {svg, bbox: {x: x - 6, y: y - 22, w: w + 12, h: 32}};
 }
 
 function northArrow(x: number, y: number): string {
   return (
-    `<g><circle cx="${x}" cy="${y}" r="15" fill="#ffffff" fill-opacity="0.85"/>` +
+    `<g><circle cx="${x}" cy="${y}" r="15" fill="#111318" fill-opacity="0.88" stroke="#3a3f47"/>` +
     `<path d="M${x},${y - 11} L${x + 5},${y + 6} L${x},${y + 2} L${x - 5},${y + 6} Z" ` +
-    `fill="#33475c"/><text x="${x}" y="${y + 30}" font-size="16" font-weight="bold" ` +
-    'text-anchor="middle" fill="#33475c">N</text></g>'
+    `fill="#ffffff"/><text x="${x}" y="${y + 30}" font-size="16" font-weight="bold" ` +
+    'text-anchor="middle" fill="#ffffff">N</text></g>'
   );
 }
 
 /**
  * 🌋 地図下の凡例帯（実寸、地図枠の外）：対象地域の斜線見本、
- * 震源マーカー、気象庁震度尺度。
+ * 震源マーカー、参照デザインの震度尺度。
  */
 function mapLegend(
   event: EventCardInput,
@@ -285,36 +295,39 @@ function mapLegend(
     parts.push(
       `<rect x="${cx}" y="${y + 2}" width="32" height="24" rx="3" ` +
         'fill="url(#atlas-target-hatch)" stroke="#c75b12" stroke-width="2"/>',
-      `<text x="${cx + 40}" y="${y + 21}" font-size="19" font-weight="bold" fill="#d7e3f2">対象地域</text>`,
+      `<text x="${cx + 40}" y="${y + 21}" font-size="19" font-weight="bold" fill="#ffffff">対象地域</text>`,
     );
     cx += 40 + 4 * 19 + 22;
   }
   const markerLabel =
     event.kind === 'quake' || event.kind === 'eew' ? '震源' : '発生地点';
   parts.push(
-    '<g stroke="#e74c3c" stroke-width="3.5" stroke-linecap="round">' +
-      `<line x1="${cx + 4}" y1="${y + 5}" x2="${cx + 22}" y2="${y + 25}"/>` +
-      `<line x1="${cx + 4}" y1="${y + 25}" x2="${cx + 22}" y2="${y + 5}"/></g>`,
-    `<text x="${cx + 30}" y="${y + 21}" font-size="19" font-weight="bold" fill="#d7e3f2">${markerLabel}</text>`,
+    epicenterIconSvg(epicenterVariantOf(event), {
+      x: cx,
+      y: y + 1,
+      size: 26,
+    }),
+    `<text x="${cx + 32}" y="${y + 21}" font-size="19" font-weight="bold" fill="#ffffff">${markerLabel}</text>`,
   );
   if (inJapan && maxIntensityOf(event)) {
     // 🌦️ 2行目：他の凡例項目の隣に押し込まず、読めるセル幅で
-    // 気象庁尺度全体を表示する。
+    // 参照デザインの震度尺度全体を表示する。
     const keys = ['1', '2', '3', '4', '5-', '5+', '6-', '6+', '7'];
     const ly = y + 38;
     const cellW = Math.floor((w - 52) / keys.length);
     parts.push(
-      `<text x="${x}" y="${ly + 20}" font-size="19" font-weight="bold" fill="#d7e3f2">震度</text>`,
+      `<text x="${x}" y="${ly + 20}" font-size="19" font-weight="bold" fill="#ffffff">震度</text>`,
     );
     keys.forEach((key, i) => {
-      const color = INTENSITY_COLORS[key]!;
       const cellX = x + 52 + i * cellW;
       parts.push(
-        `<rect x="${cellX}" y="${ly}" width="${cellW - 4}" height="28" ` +
-          `rx="3" fill="${color}" stroke="#8fa3b5" stroke-width="0.7"/>`,
-        `<text x="${cellX + (cellW - 4) / 2}" y="${ly + 21}" font-size="17" ` +
-          `font-weight="bold" text-anchor="middle" fill="${textColorOn(color)}">` +
-          `${INTENSITY_LABELS[key]}</text>`,
+        intensityIconSvg(key, {
+          x: cellX,
+          y: ly,
+          size: 28,
+          width: cellW - 4,
+          height: 28,
+        }),
       );
     });
   }
@@ -346,8 +359,8 @@ function overviewSvg(
   );
   const view: MapView = {x, y, w, h, centerLon, centerLat, scale};
   const parts = [
-    `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="#cfe2f2" ` +
-      'stroke="#ffffff" stroke-width="2.5"/>',
+    `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="#0a0a0c" ` +
+      'stroke="#3a3f47" stroke-width="2"/>',
   ];
   if (inJapan) {
     // 🗺️ 概観図も主地図と同じ市区町村ポリゴンで描く（1本のパスに
@@ -372,12 +385,12 @@ function overviewSvg(
     }
     if (d) {
       parts.push(
-        `<path d="${d}" fill="#f4f1e6" stroke="#9db3c6" ` +
+        `<path d="${d}" fill="#2a2d31" stroke="#565d66" ` +
           'stroke-width="0.6" stroke-linejoin="round"/>',
       );
     }
   } else {
-    parts.push(landPaths(view, worldRings(), '#f4f1e6', '#9db3c6', 0.6));
+    parts.push(landPaths(view, worldRings(), '#2a2d31', '#565d66', 0.6));
   }
   // 💡 メインビューのフットプリント。
   const halfLat = main.h / 2 / main.scale;
@@ -416,11 +429,11 @@ function overviewSvg(
       'stroke="#ffffff" stroke-width="1.2"/>',
     // 💡 ラベル帯は文字が収まる最小幅にし、概観図を覆いすぎない。
     `<rect x="${x + 5}" y="${y + 5}" width="128" height="46" rx="5" ` +
-      'fill="#ffffff" fill-opacity="0.88"/>',
+      'fill="#111318" fill-opacity="0.9" stroke="#3a3f47"/>',
     `<text x="${x + 11}" y="${y + 25}" font-size="16" font-weight="bold" ` +
-      `fill="#33475c">${inJapan ? '全国' : '世界'}</text>`,
+      `fill="#ffffff">${inJapan ? '全国' : '世界'}</text>`,
     `<text x="${x + 11}" y="${y + 45}" font-size="16" font-weight="bold" ` +
-      'fill="#43586b">赤枠＝表示範囲</text>',
+      'fill="#a7b0ba">赤枠＝表示範囲</text>',
   );
   return parts.join('');
 }
@@ -467,10 +480,10 @@ export function mapSvg(
       `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12"/></clipPath>` +
       '<pattern id="atlas-target-hatch" width="9" height="9" ' +
       'patternUnits="userSpaceOnUse" patternTransform="rotate(45)">' +
-      '<rect width="9" height="9" fill="#fde3c2"/>' +
+      '<rect width="9" height="9" fill="#2a1c10"/>' +
       '<line x1="0" y1="0" x2="0" y2="9" stroke="#e67e22" stroke-width="3"/>' +
       '</pattern></defs>',
-    `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" fill="#cfe2f2"/>`,
+    `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" fill="#0a0a0c"/>`,
     `<g clip-path="url(#${clipId})">`,
   ];
   // 🗺️ 緯度/経度グリッド。
@@ -491,7 +504,7 @@ export function mapSvg(
     const [gx] = project(view, lo, lat);
     parts.push(
       `<line x1="${gx.toFixed(1)}" y1="${y}" x2="${gx.toFixed(1)}" ` +
-        `y2="${y + h}" stroke="#ffffff" stroke-opacity="0.5"/>`,
+        `y2="${y + h}" stroke="#3a3f47" stroke-opacity="0.55"/>`,
     );
   }
   for (
@@ -502,7 +515,7 @@ export function mapSvg(
     const [, gy] = project(view, lon, la);
     parts.push(
       `<line x1="${x}" y1="${gy.toFixed(1)}" x2="${x + w}" ` +
-        `y2="${gy.toFixed(1)}" stroke="#ffffff" stroke-opacity="0.5"/>`,
+        `y2="${gy.toFixed(1)}" stroke="#3a3f47" stroke-opacity="0.55"/>`,
     );
   }
 
@@ -582,17 +595,17 @@ export function mapSvg(
     // 両方で重くなるため（輪郭の一致は頂点列が同じなので保たれる）。
     const fillGroups = new Map<string, [number, number][][]>();
     for (const shape of inView) {
-      const fill = fillOf(shape.pref) ?? '#f7f4ea';
+      const fill = fillOf(shape.pref) ?? '#2a2d31';
       const group = fillGroups.get(fill) ?? [];
       group.push(...shape.rings);
       fillGroups.set(fill, group);
     }
     // 🌋 基盤を先に、強調・震度塗りを後に描く。
     const orderedFills = [...fillGroups.entries()].sort(
-      (a, b) => (a[0] === '#f7f4ea' ? 0 : 1) - (b[0] === '#f7f4ea' ? 0 : 1),
+      (a, b) => (a[0] === '#2a2d31' ? 0 : 1) - (b[0] === '#2a2d31' ? 0 : 1),
     );
     for (const [fill, rings] of orderedFills) {
-      const gapStroke = fill.startsWith('url(') ? '#fde3c2' : fill;
+      const gapStroke = fill.startsWith('url(') ? '#2a1c10' : fill;
       parts.push(landPaths(view, rings, fill, gapStroke, 1.6, undefined, 2));
     }
     // 🖼️ 市区町村境の細線は塗り・強調の内側だけに引く。基盤側は
@@ -602,7 +615,7 @@ export function mapSvg(
       if (fillOf(shape.pref)) filledRings.push(...shape.rings);
     }
     if (filledRings.length) {
-      parts.push(landPaths(view, filledRings, 'none', '#ffffff', 0.5, 0.5, 2));
+      parts.push(landPaths(view, filledRings, 'none', '#0a0a0c', 0.5, 0.55, 2));
     }
     // 💡 都道府県境・海岸線は導出辺だけを描くため塗りの輪郭と
     // 完全に一致する。強調都道府県の境界は太い橙線にする。
@@ -634,7 +647,7 @@ export function mapSvg(
     }
     if (borderPath) {
       parts.push(
-        `<path d="${borderPath}" fill="none" stroke="#7d94ab" ` +
+        `<path d="${borderPath}" fill="none" stroke="#565d66" ` +
           'stroke-width="1.1" stroke-linecap="round"/>',
       );
     }
@@ -685,7 +698,7 @@ export function mapSvg(
       parts.push(
         `<text x="${px[0].toFixed(1)}" y="${(px[1] + 6).toFixed(1)}" font-size="18" ` +
           'font-weight="bold" ' +
-          'text-anchor="middle" fill="#2e3d4a" stroke="#ffffff" stroke-width="3.5" ' +
+          'text-anchor="middle" fill="#ffffff" stroke="#0a0a0c" stroke-width="3.5" ' +
           `paint-order="stroke" stroke-linejoin="round">${escapeXml(short)}</text>`,
       );
     }
@@ -720,10 +733,10 @@ export function mapSvg(
       placed.push(box);
       cityCount++;
       parts.push(
-        `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="3.4" fill="#43586b" ` +
-          'stroke="#ffffff" stroke-width="1.2"/>',
+        `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="3.4" fill="#ffffff" ` +
+          'stroke="#0a0a0c" stroke-width="1.2"/>',
         `<text x="${(cx + 8).toFixed(1)}" y="${(cy + 6).toFixed(1)}" font-size="17" ` +
-          'font-weight="bold" fill="#2e3d4a" stroke="#ffffff" stroke-width="3.5" ' +
+          'font-weight="bold" fill="#ffffff" stroke="#0a0a0c" stroke-width="3.5" ' +
           'paint-order="stroke" stroke-linejoin="round">' +
           `${escapeXml(city.name)}</text>`,
       );
@@ -732,22 +745,22 @@ export function mapSvg(
     // 🗺️ 海外地図は世界海岸線だけを描く。日本の都道府県形状を
     // 重ねると、簡略化の違う海岸線が二重になってずれて見える
     // ため、方向把握は概観図と発生地点ラベルで担う。
-    parts.push(landPaths(view, worldRings(), '#f7f4ea', '#7d94ab', 1.1));
+    parts.push(landPaths(view, worldRings(), '#2a2d31', '#565d66', 1.1));
   }
-  parts.push(epicentreMarker(mx, my, 17));
+  parts.push(epicentreMarker(event, mx, my, 17));
   if (labelBox) {
     const anchorX = Math.min(Math.max(mx, labelBox.x), labelBox.x + labelBox.w);
     const anchorY = Math.min(Math.max(my, labelBox.y), labelBox.y + labelBox.h);
     parts.push(
       `<line x1="${mx.toFixed(1)}" y1="${my.toFixed(1)}" x2="${anchorX.toFixed(1)}" ` +
-        `y2="${anchorY.toFixed(1)}" stroke="#c0392b" stroke-width="2.2"/>`,
+        `y2="${anchorY.toFixed(1)}" stroke="#e03020" stroke-width="2.2"/>`,
       `<rect x="${labelBox.x.toFixed(1)}" y="${labelBox.y.toFixed(1)}" ` +
-        `width="${labelBox.w}" height="${labelBox.h}" rx="9" fill="#ffffff" ` +
-        'fill-opacity="0.94" stroke="#c0392b" stroke-width="1.6"/>',
+        `width="${labelBox.w}" height="${labelBox.h}" rx="9" fill="#111318" ` +
+        'fill-opacity="0.94" stroke="#e03020" stroke-width="1.6"/>',
       `<text x="${(labelBox.x + labelBox.w / 2).toFixed(1)}" ` +
         `y="${(labelBox.y + labelBox.h / 2 + labelFont * 0.36).toFixed(1)}" ` +
         `font-size="${labelFont}" font-weight="bold" text-anchor="middle" ` +
-        `fill="#7b1d12">${escapeXml(labelText)}</text>`,
+        `fill="#ffffff">${escapeXml(labelText)}</text>`,
     );
   }
   parts.push('</g>');
@@ -759,10 +772,10 @@ export function mapSvg(
     : '発生地点周辺';
   parts.push(
     `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" fill="none" ` +
-      'stroke="#33506e" stroke-width="1.5"/>',
+      'stroke="#3a3f47" stroke-width="1.5"/>',
     `<rect x="${x + 10}" y="${y + 10}" width="${textEm(mapTitle) * 18 + 24}" height="34" ` +
-      'rx="7" fill="#ffffff" fill-opacity="0.88"/>',
-    `<text x="${x + 22}" y="${y + 34}" font-size="18" font-weight="bold" fill="#33475c">` +
+      'rx="7" fill="#111318" fill-opacity="0.9" stroke="#3a3f47"/>',
+    `<text x="${x + 22}" y="${y + 34}" font-size="18" font-weight="bold" fill="#ffffff">` +
       `${mapTitle}</text>`,
     northArrow(x + w - 28, y + 30),
     bar.svg,

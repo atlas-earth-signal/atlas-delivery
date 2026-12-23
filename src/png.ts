@@ -245,7 +245,7 @@ async function resvgRasterize(
       defaultFontFamily: 'Noto Sans CJK JP',
       sansSerifFamily: 'Noto Sans CJK JP',
     },
-    background: '#16283f',
+    background: '#0a0a0c',
   });
   return resvg.render().asPng();
 }

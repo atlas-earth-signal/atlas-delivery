@@ -10,14 +10,44 @@ import type {
  */
 
 /**
- * 🖼️ 速報画像を添付する種別。
+ * 🖼️ 速報画像を添付する種別。全34種別が対象（2026-12-23決定）。
+ * 添付自体の有効・無効は設定 flashImageAttach で切り替える。
  */
 export const FLASH_IMAGE_KINDS: readonly Kind[] = Object.freeze([
   'quake',
   'eew',
   'tsunami',
+  'warning',
+  'typhoon',
+  'flood',
+  'sediment',
+  'tornado',
+  'record-rain',
+  'linear-rain',
   'volcano',
+  'river',
+  'dam',
+  'heat',
   'evacuation',
+  'quake-advisory',
+  'weather-info',
+  'power-outage',
+  'telecom-outage',
+  'tide',
+  'lightning',
+  'fdma-report',
+  'marine-warning',
+  'marine-forecast',
+  'forecast',
+  'outlook',
+  'road-closure',
+  'userquake',
+  'hazard-risk',
+  'air-quality',
+  'traffic-anomaly',
+  'wave',
+  'global-alert',
+  'tide-info',
 ]);
 
 /**
@@ -76,6 +106,105 @@ export function kindLabel(kind: string): string {
   return Object.hasOwn(KIND_LABELS, kind)
     ? (KIND_LABELS as Record<string, string>)[kind]!
     : kind;
+}
+
+/**
+ * 🎨 34種別の英字ラベル（参照デザインの英字添え用）。
+ */
+export const KIND_ENGLISH_LABELS: Record<Kind, string> = {
+  quake: 'Earthquake',
+  eew: 'Earthquake Early Warning',
+  tsunami: 'Tsunami',
+  warning: 'Warning',
+  typhoon: 'Typhoon',
+  flood: 'Flood',
+  sediment: 'Sediment Disaster',
+  tornado: 'Tornado',
+  'record-rain': 'Record Heavy Rain',
+  'linear-rain': 'Linear Rain Band',
+  volcano: 'Volcano',
+  river: 'River',
+  dam: 'Dam',
+  heat: 'Heatstroke Alert',
+  evacuation: 'Evacuation',
+  'quake-advisory': 'Quake Advisory',
+  'weather-info': 'Weather Info',
+  'power-outage': 'Power Outage',
+  'telecom-outage': 'Telecom Outage',
+  tide: 'Tide',
+  lightning: 'Lightning',
+  'fdma-report': 'FDMA Report',
+  'marine-warning': 'Marine Warning',
+  'marine-forecast': 'Marine Forecast',
+  forecast: 'Forecast',
+  outlook: 'Outlook',
+  'road-closure': 'Road Closure',
+  userquake: 'Userquake',
+  'hazard-risk': 'Hazard Risk',
+  'air-quality': 'Air Quality',
+  'traffic-anomaly': 'Traffic',
+  wave: 'Wave',
+  'global-alert': 'Global Alert',
+  'tide-info': 'Tide Info',
+};
+
+/**
+ * 🖥️ 種別の英字ラベル。未知種別は空文字。
+ */
+export function kindEnglishLabel(kind: string): string {
+  return Object.hasOwn(KIND_ENGLISH_LABELS, kind)
+    ? (KIND_ENGLISH_LABELS as Record<string, string>)[kind]!
+    : '';
+}
+
+/**
+ * 🎨 34種別のアクセント色（黒背景カードのチップ・帯・補足バー用）。
+ * 描画・画像添付とも全34種別が対象。
+ */
+export const KIND_ACCENT_COLORS: Record<Kind, string> = {
+  quake: '#E03020',
+  eew: '#FF2020',
+  tsunami: '#2070E0',
+  warning: '#FFB000',
+  typhoon: '#00B8B8',
+  flood: '#2080E0',
+  sediment: '#D09050',
+  tornado: '#60B0F0',
+  'record-rain': '#E00000',
+  'linear-rain': '#C01080',
+  volcano: '#FF8000',
+  river: '#10A060',
+  dam: '#3080C0',
+  heat: '#F03000',
+  evacuation: '#FF8000',
+  'quake-advisory': '#406070',
+  'weather-info': '#5B9BD5',
+  'power-outage': '#FFD000',
+  'telecom-outage': '#900090',
+  tide: '#2070E0',
+  lightning: '#FFF040',
+  'fdma-report': '#E03020',
+  'marine-warning': '#2070E0',
+  'marine-forecast': '#3080C0',
+  forecast: '#10A060',
+  outlook: '#70AD47',
+  'road-closure': '#FFB000',
+  userquake: '#FF8000',
+  'hazard-risk': '#E00000',
+  'air-quality': '#9AA5B1',
+  'traffic-anomaly': '#D06000',
+  wave: '#00B8B8',
+  'global-alert': '#C01080',
+  'tide-info': '#3080C0',
+};
+
+/**
+ * 🎨 種別アクセント色。未知種別は情報色へ落とす。
+ */
+export function kindAccentColorOf(kind: string): string {
+  return Object.hasOwn(KIND_ACCENT_COLORS, kind)
+    ? (KIND_ACCENT_COLORS as Record<string, string>)[kind]!
+    : '#95a5a6';
 }
 
 /**

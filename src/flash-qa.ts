@@ -147,7 +147,8 @@ function attr(attrs: string, name: string): string | null {
 }
 
 /**
- * 🔄 <text> と <rect> 要素を文書順に解析する。
+ * 🔄 <text> と背景形状（<rect>/<circle>）を文書順に解析する。
+ * 円はmini震度アイコンの文字背景として外接矩形で扱う。
  */
 export function parseSvg(svg: string): {texts: SvgText[]; rects: SvgRect[]} {
   const texts: SvgText[] = [];
@@ -157,7 +158,7 @@ export function parseSvg(svg: string): {texts: SvgText[]; rects: SvgRect[]} {
   // （例：スケールバーはグループにfont-size/fillを設定する）。
   const groupStack: {fontPx: number | null; fill: string | null}[] = [];
   for (const m of svg.matchAll(
-    /<(text|rect|g)\b([^>]*)>(?:((?:[^<]|<tspan\b[^>]*>[^<]*<\/tspan>)*)<\/text>)?|<\/g>/g,
+    /<(text|rect|circle|g)\b([^>]*)>(?:((?:[^<]|<tspan\b[^>]*>[^<]*<\/tspan>)*)<\/text>)?|<\/g>/g,
   )) {
     index++;
     if (m[0] === '</g>') {
@@ -176,12 +177,19 @@ export function parseSvg(svg: string): {texts: SvgText[]; rects: SvgRect[]} {
       }
       continue;
     }
-    if (m[1] === 'rect') {
+    if (m[1] === 'rect' || m[1] === 'circle') {
+      const r = Number(attr(attrs, 'r') ?? 0);
       rects.push({
-        x: Number(attr(attrs, 'x') ?? 0),
-        y: Number(attr(attrs, 'y') ?? 0),
-        w: Number(attr(attrs, 'width') ?? 0),
-        h: Number(attr(attrs, 'height') ?? 0),
+        x:
+          m[1] === 'circle'
+            ? Number(attr(attrs, 'cx') ?? 0) - r
+            : Number(attr(attrs, 'x') ?? 0),
+        y:
+          m[1] === 'circle'
+            ? Number(attr(attrs, 'cy') ?? 0) - r
+            : Number(attr(attrs, 'y') ?? 0),
+        w: m[1] === 'circle' ? r * 2 : Number(attr(attrs, 'width') ?? 0),
+        h: m[1] === 'circle' ? r * 2 : Number(attr(attrs, 'height') ?? 0),
         fill: attr(attrs, 'fill'),
         fillOpacity: Number(attr(attrs, 'fill-opacity') ?? 1),
         index,
@@ -233,7 +241,7 @@ export function contrastRatio(a: string, b: string): number {
   return (hi! + 0.05) / (lo! + 0.05);
 }
 
-const CARD_BG = '#16283f';
+const CARD_BG = '#0a0a0c';
 
 function blend(fg: string, bg: string, alpha: number): string {
   const mix = (i: number) =>
@@ -246,10 +254,9 @@ function blend(fg: string, bg: string, alpha: number): string {
 
 /**
  * 🗺️ テキスト背後の背景色：文書順でその前にあり、テキスト中心を
- * 含む最後の不透明rect（半透明rectはカード背景上に合成）。
- * 地図の陸/海パスはrectではないため、地図ラベルは海rectに対して
- * チェックされる — 暗いラベル文字にとって2つの地図面のうち
- * 暗い方である。
+ * 含む最後の不透明な背景形状（半透明はカード背景上に合成）。
+ * 地図の陸/海パスは対象外のため、地図ラベルは海の矩形に対して
+ * チェックされる（暗色基盤では白文字が基準になる）。
  */
 function backgroundOf(text: SvgText, rects: SvgRect[]): string {
   const cx = text.box.x + text.box.w / 2;

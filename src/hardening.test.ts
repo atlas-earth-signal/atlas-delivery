@@ -449,7 +449,7 @@ describe('image hardening', () => {
       longitude: 179.9,
     });
     // 🗺️ 空白地図にならず陸地パスが描かれる。
-    expect(svg).toContain('fill="#f7f4ea"');
+    expect(svg).toContain('fill="#2a2d31"');
     // 💡 概観図の赤枠は概観図の枠（x=682付近）からはみ出さない。
     for (const m of svg.matchAll(
       /<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)" fill="none" stroke="#c0392b"/g,

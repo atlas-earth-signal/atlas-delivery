@@ -6,7 +6,10 @@ import {
 import {
   INTENSITY_COLORS,
   INTENSITY_LABELS,
+  longPeriodClassOf,
   maxIntensityOf,
+  VOLCANO_LEVEL_COLORS,
+  VOLCANO_LEVEL_TEXT_COLORS,
 } from './intensity.ts';
 import {severityColorOf} from './labels.ts';
 import {capCodePoints, cleanText, stripPictographs, wrapText} from './text.ts';
@@ -448,6 +451,14 @@ export interface PrimaryMetric {
    * 💡 パネル塗り色。
    */
   color: string;
+  /**
+   * 💡 パネル文字色（指定が無ければ塗り色から自動判定）。
+   */
+  textColor?: string;
+  /**
+   * 🎨 パネル脇に描く参照デザインアイコン。
+   */
+  icon?: {type: 'intensity' | 'volcano'; value: string | number};
 }
 
 /**
@@ -510,6 +521,7 @@ export function primaryMetricOf(event: EventCardInput): PrimaryMetric | null {
       label: event.kind === 'eew' ? '予想最大震度' : '最大震度',
       value: INTENSITY_LABELS[intensity]!,
       color: INTENSITY_COLORS[intensity]!,
+      icon: {type: 'intensity', value: intensity},
     };
   }
   if (event.kind === 'tsunami') {
@@ -565,7 +577,17 @@ export function primaryMetricOf(event: EventCardInput): PrimaryMetric | null {
             ? '雷活動度'
             : '警戒レベル',
       value: String(level),
-      color: severityColorOf(event.severity),
+      // 🌋 火山は参照デザインのレベル背景色（淡色は黒文字）を使う。
+      color:
+        event.kind === 'volcano'
+          ? VOLCANO_LEVEL_COLORS[String(level)]!
+          : severityColorOf(event.severity),
+      textColor:
+        event.kind === 'volcano'
+          ? VOLCANO_LEVEL_TEXT_COLORS[String(level)]!
+          : undefined,
+      icon:
+        event.kind === 'volcano' ? {type: 'volcano', value: level} : undefined,
     };
   }
   const households =
@@ -670,6 +692,118 @@ export function primaryMetricOf(event: EventCardInput): PrimaryMetric | null {
       color: severityColorOf(event.severity),
     };
   }
+  // 🎨 全種別対応：metadataに実在する代表値を主指標にする。
+  // 値が無い種別はnullのまま（描画側が地域パネル等で受ける）。
+  const ranged = (value: unknown, min: number, max: number): number | null => {
+    const v = finiteNumber(value);
+    return v !== null && v >= min && v <= max ? v : null;
+  };
+  const metric = (label: string, value: string): PrimaryMetric => ({
+    label,
+    value,
+    color: severityColorOf(event.severity),
+  });
+  const bodyText = `${event.title} ${event.body ?? ''}`;
+  switch (event.kind) {
+    case 'typhoon': {
+      const pressure =
+        ranged(m.centralPressureHpa, 800, 1100) ??
+        ranged(m.pressureHpa, 800, 1100) ??
+        ranged(m.centralPressure, 800, 1100);
+      const pressureBody = bodyText.match(/中心気圧は?\s*(\d{3,4})\s*hPa/);
+      const pressureValue =
+        pressure ??
+        (pressureBody ? ranged(Number(pressureBody[1]), 800, 1100) : null);
+      if (pressureValue !== null) {
+        return metric('中心気圧', `${Math.round(pressureValue)}hPa`);
+      }
+      const wind =
+        ranged(m.maxWindMs, 0, 120) ??
+        ranged(m.maxWindSpeedMs, 0, 120) ??
+        ranged(m.windSpeedMs, 0, 120);
+      const windBody = bodyText.match(/最大風速は?\s*(\d+(?:\.\d+)?)\s*m/);
+      const windValue =
+        wind ?? (windBody ? ranged(Number(windBody[1]), 0, 120) : null);
+      if (windValue !== null) {
+        return metric('最大風速', `${windValue}m/s`);
+      }
+      break;
+    }
+    case 'heat': {
+      const wbgt = ranged(m.maxWbgt, -10, 60) ?? ranged(m.wbgt, -10, 60);
+      if (wbgt !== null) return metric('暑さ指数（WBGT）', String(wbgt));
+      break;
+    }
+    case 'river': {
+      const levelM = ranged(m.levelM, -100, 1000);
+      if (levelM !== null) {
+        return metric('河川水位', `${levelM.toFixed(2)}m`);
+      }
+      break;
+    }
+    case 'dam': {
+      const rate = ranged(m.storageRate, 0, 120);
+      if (rate !== null) return metric('貯水率', `${rate}%`);
+      const outflow = ranged(m.outflow, 0, 100000);
+      if (outflow !== null) return metric('放流量', `${outflow}m³/s`);
+      if (typeof m.discharging === 'boolean') {
+        return metric('放流状況', m.discharging ? '放流中' : '放流なし');
+      }
+      break;
+    }
+    case 'tide':
+    case 'tide-info': {
+      const levelCm =
+        ranged(m.levelCm, -2000, 2000) ?? ranged(m.maxLevelCm, -2000, 2000);
+      if (levelCm !== null) {
+        return metric('潮位', `${Math.round(levelCm)}cm`);
+      }
+      break;
+    }
+    case 'wave': {
+      const height = ranged(m.waveHeightM, 0, 50);
+      if (height !== null) return metric('有義波高', `${height}m`);
+      break;
+    }
+    case 'air-quality': {
+      const pm25 = ranged(m.pm25, 0, 2000);
+      if (pm25 !== null) return metric('PM2.5濃度', `${pm25}µg/m³`);
+      break;
+    }
+    case 'telecom-outage': {
+      const carrier =
+        typeof m.carrierName === 'string' ? cleanText(m.carrierName, 30) : '';
+      if (carrier) return metric('通信事業者', carrier);
+      break;
+    }
+    case 'traffic-anomaly': {
+      const state =
+        typeof m.state === 'string'
+          ? cleanText(m.state, 30)
+          : typeof m.statusLabel === 'string'
+            ? cleanText(m.statusLabel, 30)
+            : '';
+      if (state) return metric('交通状況', state);
+      break;
+    }
+    case 'fdma-report': {
+      const edition =
+        ranged(m.reportNumber, 1, 9999) ?? ranged(m.edition, 1, 9999);
+      if (edition !== null) {
+        return metric('消防庁報告', `第${Math.round(edition)}報`);
+      }
+      break;
+    }
+    case 'global-alert':
+    case 'quake-advisory':
+    case 'userquake': {
+      const mag = magnitudeOf(event.magnitude);
+      if (mag !== null) return metric('地震の規模', `M${mag.toFixed(1)}`);
+      break;
+    }
+    default:
+      break;
+  }
   return null;
 }
 
@@ -707,6 +841,10 @@ export function intensityDescriptionOf(event: EventCardInput): string | null {
 export interface FactChip {
   label: string;
   value: string;
+  /**
+   * 🎨 チップ左に描く参照デザインアイコン。
+   */
+  icon?: {type: 'intensity' | 'longPeriod' | 'volcano'; value: string | number};
 }
 
 /**
@@ -758,6 +896,16 @@ export function factChips(
     chips.push({
       label: event.kind === 'eew' ? '予想最大震度' : '最大震度',
       value: INTENSITY_LABELS[intensity]!,
+      icon: {type: 'intensity', value: intensity},
+    });
+  }
+  // 🌋 長周期地震動階級はEEWのareaScales等から取り、アイコン付きで示す。
+  const longPeriod = longPeriodClassOf(event);
+  if (quakeFamily && longPeriod !== null) {
+    chips.push({
+      label: '長周期階級',
+      value: String(longPeriod),
+      icon: {type: 'longPeriod', value: longPeriod},
     });
   }
   const magnitude = magnitudeOf(event.magnitude);
@@ -795,7 +943,12 @@ export function factChips(
       event.kind === 'lightning' ||
       event.kind === 'volcano')
   ) {
-    chips.push({label: '警戒レベル', value: String(level)});
+    chips.push({
+      label: '警戒レベル',
+      value: String(level),
+      icon:
+        event.kind === 'volcano' ? {type: 'volcano', value: level} : undefined,
+    });
   }
   const cause = typeof m.cause === 'string' ? cleanText(m.cause, 40) : '';
   if (cause && event.kind === 'road-closure' && !headline.includes(cause)) {

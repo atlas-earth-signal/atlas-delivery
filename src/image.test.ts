@@ -203,9 +203,9 @@ describe('flash image svg', () => {
     });
     expect(svg).toContain('停電復旧');
     expect(svg).toContain('復旧');
-    expect(svg).toContain('0戸');
+    expect(svg).toContain('0軒');
     expect(svg).toContain('停電は復旧しました');
-    expect(svg).not.toContain('10戸');
+    expect(svg).not.toContain('10軒');
     expect(svg).not.toContain('停電しています');
     expect(svg).not.toContain('復旧見込み');
   });
@@ -412,17 +412,17 @@ describe('flash image svg', () => {
     expect(normalizeIntensity(null)).toBeNull();
     expect(maxIntensityOf({metadata: {max_int: '6-'}})).toBe('6-');
     expect(maxIntensityOf({metadata: {}})).toBeNull();
-    // 🌦️ 気象庁公式パレットを固定する。
+    // 🎨 参照デザインパレットを固定する（分布図・Embedも同色）。
     expect(INTENSITY_COLORS).toEqual({
-      '1': '#F2F2FF',
-      '2': '#00AAFF',
-      '3': '#0041FF',
-      '4': '#FAE696',
-      '5-': '#FFE600',
-      '5+': '#FF9900',
-      '6-': '#FF2800',
-      '6+': '#A50021',
-      '7': '#B40068',
+      '1': '#406070',
+      '2': '#2070E0',
+      '3': '#00B8B8',
+      '4': '#FFFF60',
+      '5-': '#FFB000',
+      '5+': '#FF8000',
+      '6-': '#E00000',
+      '6+': '#A00000',
+      '7': '#900090',
     });
   });
 
@@ -521,9 +521,11 @@ describe('flash image svg', () => {
       occurredAt: '2026-12-12T06:00:00.000Z',
       metadata: {households: 20},
     });
-    expect(svg).toContain('発生 12月12日 15:00');
+    // ⚡ 停電専用カードは参照形式（管内見出し・軒・現在時刻）。
+    expect(svg).toContain('中部電力管内 停電情報');
+    expect(svg).toContain('2026年12月12日 15:00 現在');
     expect(svg).not.toContain('約20軒');
-    expect(svg).toContain('20戸');
+    expect(svg).toContain('20軒');
     const road = renderEventCardSvg({
       kind: 'road-closure',
       title: '国道169号 熊野市七色ダム～三重・和歌山県境 通行止（舗装工事）',
@@ -538,11 +540,20 @@ describe('flash image svg', () => {
     expect(road).toContain('規制期間と迂回路');
   });
 
-  test('flash kinds match the old attachment set', () => {
-    for (const k of ['quake', 'eew', 'tsunami', 'volcano', 'evacuation']) {
+  test('flash kinds cover all 34 kinds', () => {
+    for (const k of [
+      'quake',
+      'eew',
+      'tsunami',
+      'volcano',
+      'evacuation',
+      'forecast',
+      'power-outage',
+      'tide-info',
+    ]) {
       expect(shouldAttachFlashImage(k)).toBe(true);
     }
-    expect(shouldAttachFlashImage('forecast')).toBe(false);
+    expect(shouldAttachFlashImage('unknown-kind')).toBe(false);
     expect(eventCardFilename({kind: 'quake'})).toBe('atlas-quake.svg');
     expect(eventCardFilename({kind: 'quake'}, 'png')).toBe('atlas-quake.png');
     expect(kindLabel('quake')).toBe('地震');
@@ -758,7 +769,7 @@ describe('flash image completeness (no truncated meaning)', () => {
     expect(tsunami).toContain('fill="url(#atlas-target-hatch)"');
     expect(tsunami).toContain('stroke="#c75b12"');
     expect(tsunami).toContain(
-      'font-weight="bold" fill="#d7e3f2">対象地域</text>',
+      'font-weight="bold" fill="#ffffff">対象地域</text>',
     );
     expect(tsunami).toContain('letter-spacing="1"');
     expect(tsunami).not.toContain('textLength');

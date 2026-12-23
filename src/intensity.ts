@@ -5,20 +5,139 @@
  */
 
 /**
- * 🌋 気象庁公式震度色（気象庁配色指針 表2-2）。自前の色に
- * 置き換えないこと。
+ * 🌋 参照デザインの震度色（アイコン一覧から実測）。速報カード・
+ * 分布図・Embed・凡例で同じ色に統一する。
  */
 export const INTENSITY_COLORS: Record<string, string> = Object.freeze({
-  '1': '#F2F2FF',
-  '2': '#00AAFF',
-  '3': '#0041FF',
-  '4': '#FAE696',
-  '5-': '#FFE600',
-  '5+': '#FF9900',
-  '6-': '#FF2800',
-  '6+': '#A50021',
-  '7': '#B40068',
+  '1': '#406070',
+  '2': '#2070E0',
+  '3': '#00B8B8',
+  '4': '#FFFF60',
+  '5-': '#FFB000',
+  '5+': '#FF8000',
+  '6-': '#E00000',
+  '6+': '#A00000',
+  '7': '#900090',
 });
+
+/**
+ * 🌋 震度色の上に置く文字色。震度3・4・5弱・5強は白文字だと
+ * コントラストが足りないため黒文字にする。
+ */
+export const INTENSITY_TEXT_COLORS: Record<string, string> = Object.freeze({
+  '1': '#ffffff',
+  '2': '#ffffff',
+  '3': '#111111',
+  '4': '#111111',
+  '5-': '#111111',
+  '5+': '#111111',
+  '6-': '#ffffff',
+  '6+': '#ffffff',
+  '7': '#ffffff',
+});
+
+/**
+ * 🌋 丸型mini震度アイコンの色（参照デザイン実測）。
+ */
+export const INTENSITY_MINI_COLORS: Record<string, string> = Object.freeze({
+  '1': '#3080C0',
+  '2': '#10A060',
+  '3': '#FFF040',
+  '4': '#D06000',
+  '5-': '#A00000',
+  '5+': '#A00000',
+  '6-': '#C01080',
+  '6+': '#C01080',
+  '7': '#111111',
+});
+
+/**
+ * 🌋 mini震度アイコンの文字色。震度7は黒地に黄文字・赤縁。
+ */
+export const INTENSITY_MINI_TEXT_COLORS: Record<string, string> = Object.freeze(
+  {
+    '1': '#ffffff',
+    '2': '#111111',
+    '3': '#111111',
+    '4': '#111111',
+    '5-': '#ffffff',
+    '5+': '#ffffff',
+    '6-': '#ffffff',
+    '6+': '#ffffff',
+    '7': '#FFE600',
+  },
+);
+
+/**
+ * 🌋 長周期地震動階級1〜4の色（参照デザイン実測）。
+ */
+export const LONG_PERIOD_COLORS: Record<string, string> = Object.freeze({
+  '1': '#2080E0',
+  '2': '#FFD000',
+  '3': '#F03000',
+  '4': '#900020',
+});
+
+/**
+ * 🌋 長周期地震動階級アイコンの文字色。
+ */
+export const LONG_PERIOD_TEXT_COLORS: Record<string, string> = Object.freeze({
+  '1': '#ffffff',
+  '2': '#111111',
+  '3': '#ffffff',
+  '4': '#ffffff',
+});
+
+/**
+ * 🌋 噴火警戒レベル1〜5の背景色（参照デザイン実測）。
+ */
+export const VOLCANO_LEVEL_COLORS: Record<string, string> = Object.freeze({
+  '1': '#E0E0E0',
+  '2': '#F0D020',
+  '3': '#D09050',
+  '4': '#E03020',
+  '5': '#6010A0',
+});
+
+/**
+ * 🌋 噴火警戒レベル表示の文字色。淡い背景（1〜3）は黒文字。
+ */
+export const VOLCANO_LEVEL_TEXT_COLORS: Record<string, string> = Object.freeze({
+  '1': '#111111',
+  '2': '#111111',
+  '3': '#111111',
+  '4': '#ffffff',
+  '5': '#ffffff',
+});
+
+/**
+ * ⚡ 停電戸数の階級色と復旧色（参照デザイン）。
+ */
+export const OUTAGE_COLORS = Object.freeze({
+  under100: '#F5E6B8',
+  over100: '#FFD000',
+  over1000: '#FF8000',
+  over10000: '#E03020',
+  recovered: '#1F9D55',
+});
+
+/**
+ * ⚡ 停電戸数から階級色を決める。復旧は緑（ハッチ描画側で使う）。
+ */
+export function outageColorForHouseholds(
+  households: number | null | undefined,
+  recovered = false,
+): string {
+  if (recovered) return OUTAGE_COLORS.recovered;
+  const n =
+    typeof households === 'number' && Number.isFinite(households)
+      ? households
+      : 0;
+  if (n >= 10000) return OUTAGE_COLORS.over10000;
+  if (n >= 1000) return OUTAGE_COLORS.over1000;
+  if (n >= 100) return OUTAGE_COLORS.over100;
+  return OUTAGE_COLORS.under100;
+}
 
 /**
  * 🌋 震度クラスキーから表示ラベル（5-→5弱など）への対応。凍結済み。
@@ -95,20 +214,11 @@ export const INTENSITY_ORDER = [
 ] as const;
 
 /**
- * 🌋 分布図の震度色。判別しやすい配色で、通常カードの気象庁
- * 公式色とは別に持つ。
- * 凡例バーと塗り分けで同じ色を使うため混同は起きない。
+ * 🌋 分布図・Embedの震度色。参照デザインへ統一し、通常カードの
+ * INTENSITY_COLORSと同値にする。
  */
 export const DISTRIBUTION_COLORS: Record<string, string> = Object.freeze({
-  '1': '#9aa5b1',
-  '2': '#5b9bd5',
-  '3': '#70ad47',
-  '4': '#ffd966',
-  '5-': '#ed7d31',
-  '5+': '#e5484d',
-  '6-': '#c00000',
-  '6+': '#7030a0',
-  '7': '#b40068',
+  ...INTENSITY_COLORS,
 });
 
 /**
@@ -257,4 +367,43 @@ export function maxIntensityByPrefecture(
             ) || a.pref.localeCompare(b.pref, 'ja'),
       )
   );
+}
+
+/**
+ * 🌋 長周期地震動階級（1〜4）の抽出。直接キーと、EEWの
+ * areaScales（細分区域ごとのlgFrom/lgTo）の最大値を見る。
+ */
+export function longPeriodClassOf(event: {
+  metadata?: Record<string, unknown>;
+}): number | null {
+  const m = event.metadata ?? {};
+  const direct = [
+    m.longPeriodClass,
+    m.longPeriodLevel,
+    m.lgClass,
+    m.maxLgInt,
+    m.maxLongPeriodClass,
+  ];
+  let best: number | null = null;
+  const consider = (value: unknown) => {
+    const n =
+      typeof value === 'number'
+        ? value
+        : typeof value === 'string'
+          ? Number(value)
+          : Number.NaN;
+    if (Number.isInteger(n) && n >= 1 && n <= 4) {
+      best = best === null ? n : Math.max(best, n);
+    }
+  };
+  direct.forEach(consider);
+  if (Array.isArray(m.areaScales)) {
+    for (const item of m.areaScales.slice(0, 500)) {
+      if (!item || typeof item !== 'object') continue;
+      const rec = item as Record<string, unknown>;
+      consider(rec.lgTo);
+      consider(rec.lgFrom);
+    }
+  }
+  return best;
 }

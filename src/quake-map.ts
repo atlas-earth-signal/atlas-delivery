@@ -1,10 +1,19 @@
 import {depthKmOf, magnitudeOf} from './card-content.ts';
 import {JP_CITIES, japanPrefectures, worldRings} from './geo-data.ts';
 import {
+  epicenterIconSvg,
+  epicenterVariantOf,
+  intensityIconSvg,
+  intensityMiniIconSvg,
+  longPeriodIconSvg,
+} from './icons.ts';
+import {
   DISTRIBUTION_COLORS,
   INTENSITY_ORDER,
+  INTENSITY_TEXT_COLORS,
   intensityCounts,
   intensityPointsOf,
+  longPeriodClassOf,
   SCALE_LABEL,
   tsunamiStatusOf,
   TSUNAMI_STATUS_LABEL_JA,
@@ -195,25 +204,18 @@ function overviewLandPaths(view: View): string {
     const d = ringPath(view, ring);
     if (d)
       parts.push(
-        `<path d="${d}" fill="#e6dfc9" stroke="#8fa5b8" stroke-width="0.8"/>`,
+        `<path d="${d}" fill="#1c1e22" stroke="#3a3f47" stroke-width="0.8"/>`,
       );
   }
   for (const pref of japanPrefectures()) {
     const d = shapesPath(view, pref.rings);
     if (d)
       parts.push(
-        `<path d="${d}" fill="#f5f3ea" stroke="#9db3c6" stroke-width="0.5"/>`,
+        `<path d="${d}" fill="#2a2d31" stroke="#565d66" stroke-width="0.5"/>`,
       );
   }
   overviewLandCache = parts.join('');
   return overviewLandCache;
-}
-
-function textOn(hex: string): string {
-  const v = parseInt(hex.slice(1), 16);
-  const lum =
-    0.2126 * ((v >> 16) & 255) + 0.7152 * ((v >> 8) & 255) + 0.0722 * (v & 255);
-  return lum > 150 ? '#1a1a1a' : '#ffffff';
 }
 
 /**
@@ -303,11 +305,11 @@ export function renderQuakeDistributionSvg(
   const parts: string[] = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" ` +
       `viewBox="0 0 ${W} ${H}" font-family="${FONT_STACK}">`,
-    `<rect width="${W}" height="${H}" fill="#10151c"/>`,
+    `<rect width="${W}" height="${H}" fill="#0a0a0c"/>`,
     `<g transform="scale(${(W / 1200).toFixed(4)},${(H / 675).toFixed(4)})">`,
     '<defs><clipPath id="atlas-quake-map-clip">' +
       `<rect x="0" y="0" width="${mapW}" height="${mapH}"/></clipPath></defs>`,
-    `<rect x="0" y="0" width="${mapW}" height="${mapH}" fill="#a8c8e4"/>`,
+    `<rect x="0" y="0" width="${mapW}" height="${mapH}" fill="#0a0a0c"/>`,
     '<g clip-path="url(#atlas-quake-map-clip)">',
   ];
 
@@ -333,7 +335,7 @@ export function renderQuakeDistributionSvg(
   const basePath = shapesPath(view, baseRings);
   if (basePath) {
     parts.push(
-      `<path d="${basePath}" fill="#f5f3ea" stroke="#f5f3ea" ` +
+      `<path d="${basePath}" fill="#2a2d31" stroke="#2a2d31" ` +
         'stroke-width="1.6" stroke-linejoin="round"/>',
     );
   }
@@ -377,15 +379,15 @@ export function renderQuakeDistributionSvg(
   const unfilledPath = shapesPath(view, unfilledRings);
   if (unfilledPath) {
     parts.push(
-      `<path d="${unfilledPath}" fill="none" stroke="#c3ccd4" ` +
+      `<path d="${unfilledPath}" fill="none" stroke="#3d4148" ` +
         'stroke-opacity="0.8" stroke-width="0.5"/>',
     );
   }
   const filledPath = shapesPath(view, filledRings);
   if (filledPath) {
     parts.push(
-      `<path d="${filledPath}" fill="none" stroke="#ffffff" ` +
-        'stroke-opacity="0.5" stroke-width="0.5"/>',
+      `<path d="${filledPath}" fill="none" stroke="#0a0a0c" ` +
+        'stroke-opacity="0.55" stroke-width="0.5"/>',
     );
   }
   // 💡 都道府県境・海岸線は市区町村ポリゴンから導出した辺だけを
@@ -407,7 +409,7 @@ export function renderQuakeDistributionSvg(
   }
   if (borderPath) {
     parts.push(
-      `<path d="${borderPath}" fill="none" stroke="#6b7a89" ` +
+      `<path d="${borderPath}" fill="none" stroke="#565d66" ` +
         'stroke-opacity="0.65" stroke-width="1.1" stroke-linecap="round"/>',
     );
   }
@@ -447,10 +449,10 @@ export function renderQuakeDistributionSvg(
       continue;
     labelBoxes.push(box);
     parts.push(
-      `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="3" fill="#44515e"/>`,
+      `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="3" fill="#ffffff"/>`,
       `<text x="${(flip ? cx - 9 : cx + 9).toFixed(1)}" y="${(cy + 6).toFixed(1)}" ` +
         `font-size="17" font-weight="bold" ${flip ? 'text-anchor="end" ' : ''}` +
-        'fill="#2e3d4a" stroke="#ffffff" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round">' +
+        'fill="#ffffff" stroke="#0a0a0c" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round">' +
         `${escapeXml(city.name)}</text>`,
     );
   }
@@ -539,34 +541,33 @@ export function renderQuakeDistributionSvg(
     }
     if (!placed) continue;
     const [bx, by] = placed;
-    const color = DISTRIBUTION_COLORS[scale]!;
+    // 🎨 区域バッジは参照デザインの丸型mini震度アイコン。
     parts.push(
-      `<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="${r}" fill="${color}" ` +
+      `<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="${r}" fill="none" ` +
         'stroke="#ffffff" stroke-width="2.2"/>',
-      `<text x="${bx.toFixed(1)}" y="${by.toFixed(1)}" font-size="17" ` +
-        `font-weight="bold" text-anchor="middle" dominant-baseline="central" fill="${textOn(color)}">` +
-        `${escapeXml(scale)}</text>`,
+      intensityMiniIconSvg(scale, {
+        x: bx - r,
+        y: by - r,
+        size: r * 2,
+      }),
     );
   }
 
-  // 🌋 震源×マーカー＋ラベル（白縁で塗りの上でも判別できる形）。
-  const cross = (half: number, width: number, color: string) =>
-    `<g stroke="${color}" stroke-width="${width}" stroke-linecap="round">` +
-    `<line x1="${(mx - half).toFixed(1)}" y1="${(my - half).toFixed(1)}" ` +
-    `x2="${(mx + half).toFixed(1)}" y2="${(my + half).toFixed(1)}"/>` +
-    `<line x1="${(mx - half).toFixed(1)}" y1="${(my + half).toFixed(1)}" ` +
-    `x2="${(mx + half).toFixed(1)}" y2="${(my - half).toFixed(1)}"/></g>`;
+  // 🌋 震源マーカー＋ラベル（参照デザインの赤×淡黄縁アイコン）。
   parts.push(
-    cross(11, 8, '#ffffff'),
-    cross(11, 4.5, '#d90429'),
+    epicenterIconSvg(epicenterVariantOf(event), {
+      x: mx - 22,
+      y: my - 22,
+      size: 44,
+    }),
     `<rect x="${(mx - 27).toFixed(1)}" y="${(my + 17).toFixed(1)}" width="54" ` +
       'height="26" rx="4" fill="#1a1a1a" fill-opacity="0.85"/>',
     `<text x="${mx.toFixed(1)}" y="${(my + 36).toFixed(1)}" font-size="17" ` +
       'font-weight="bold" text-anchor="middle" fill="#ffffff">震源</text>',
     // 🌋 塗りの意味の明記（区域内全地点の震度ではない）。
     `<rect x="10" y="${mapH - 38}" width="330" height="28" rx="5" ` +
-      'fill="#10151c" fill-opacity="0.78"/>',
-    `<text x="20" y="${mapH - 18}" font-size="15" font-weight="bold" fill="#e8eef4">` +
+      'fill="#0a0a0c" fill-opacity="0.82" stroke="#3a3f47"/>',
+    `<text x="20" y="${mapH - 18}" font-size="16" font-weight="bold" fill="#ffffff">` +
       '区域の色は各地域の最大震度です</text>',
     '</g>',
   );
@@ -579,12 +580,12 @@ export function renderQuakeDistributionSvg(
         : null,
     ) ?? jstParts(event.firstSeenAt);
   parts.push(
-    '<rect x="10" y="10" width="612" height="82" rx="10" fill="#10151c" fill-opacity="0.82"/>',
+    '<rect x="10" y="10" width="612" height="82" rx="10" fill="#0a0a0c" fill-opacity="0.88" stroke="#3a3f47"/>',
     '<text x="26" y="52" font-size="38" font-weight="bold" fill="#ffffff">' +
       '各地域の震度情報</text>',
-    '<text x="342" y="52" font-size="16" letter-spacing="0.4" fill="#c8d4e0">Seismic Intensity Area Report</text>',
+    '<text x="342" y="52" font-size="16" letter-spacing="0.4" fill="#a7b0ba">Seismic Intensity Area Report</text>',
     announced
-      ? `<text x="26" y="82" font-size="23" font-weight="bold" fill="#e8eef4">${announced.full}</text>`
+      ? `<text x="26" y="82" font-size="23" font-weight="bold" fill="#ffffff">${announced.full}</text>`
       : '',
   );
 
@@ -603,12 +604,12 @@ export function renderQuakeDistributionSvg(
   const barY = mapH;
   const barH = 82;
   parts.push(
-    `<rect x="0" y="${barY}" width="${mapW}" height="${barH}" fill="#10151c"/>`,
+    `<rect x="0" y="${barY}" width="${mapW}" height="${barH}" fill="#0a0a0c"/>`,
   );
   parts.push(
     `<text x="14" y="${barY + 36}" font-size="21" font-weight="bold" fill="#ffffff">` +
       `震度別 ${areaOnly ? '地域数' : '観測地点数'}</text>`,
-    `<text x="14" y="${barY + 62}" font-size="14" letter-spacing="0.3" fill="#9fb0c0">` +
+    `<text x="14" y="${barY + 62}" font-size="14" letter-spacing="0.3" fill="#a7b0ba">` +
       `${areaOnly ? 'Areas by Intensity' : 'Stations by Intensity'}</text>`,
   );
   const cellAreaX = 196;
@@ -618,12 +619,12 @@ export function renderQuakeDistributionSvg(
     const color = DISTRIBUTION_COLORS[scale]!;
     parts.push(
       `<rect x="${(cx + 3).toFixed(1)}" y="${barY + 10}" width="${(cellW - 6).toFixed(1)}" ` +
-        `height="${barH - 20}" rx="6" fill="${color}"/>`,
+        `height="${barH - 20}" rx="6" fill="${color}" stroke="#0a0a0c"/>`,
       `<text x="${(cx + cellW / 2).toFixed(1)}" y="${barY + 34}" font-size="17" ` +
-        `font-weight="bold" text-anchor="middle" fill="${textOn(color)}">` +
+        `font-weight="bold" text-anchor="middle" fill="${INTENSITY_TEXT_COLORS[scale]!}">` +
         `震度${SCALE_LABEL[scale]}</text>`,
       `<text x="${(cx + cellW / 2).toFixed(1)}" y="${barY + 64}" font-size="26" ` +
-        `font-weight="bold" text-anchor="middle" fill="${textOn(color)}">${count}</text>`,
+        `font-weight="bold" text-anchor="middle" fill="${INTENSITY_TEXT_COLORS[scale]!}">${count}</text>`,
     );
   });
 
@@ -631,8 +632,8 @@ export function renderQuakeDistributionSvg(
   const panelX = mapW;
   const panelW = 1200 - mapW;
   parts.push(
-    `<rect x="${panelX}" y="0" width="${panelW}" height="675" fill="#141a21"/>`,
-    `<rect x="${panelX}" y="0" width="4" height="675" fill="#ed7d31"/>`,
+    `<rect x="${panelX}" y="0" width="${panelW}" height="675" fill="#0a0a0c"/>`,
+    `<rect x="${panelX}" y="0" width="4" height="675" fill="#FF8000"/>`,
   );
   const px = panelX + 22;
   let py = 44;
@@ -644,8 +645,8 @@ export function renderQuakeDistributionSvg(
     valueColor = '#ffffff',
   ) => {
     parts.push(
-      `<text x="${px}" y="${py}" font-size="19" font-weight="bold" fill="#e8eef4">` +
-        `${escapeXml(labelJa)} <tspan font-size="15" font-weight="normal" fill="#9fb0c0">` +
+      `<text x="${px}" y="${py}" font-size="19" font-weight="bold" fill="#ffffff">` +
+        `${escapeXml(labelJa)} <tspan font-size="15" font-weight="normal" fill="#a7b0ba">` +
         `${escapeXml(labelEn)}</tspan></text>`,
     );
     py += valueFont + 8;
@@ -658,7 +659,12 @@ export function renderQuakeDistributionSvg(
     });
     py += (lines.length - 1) * (valueFont + 4) + 24;
   };
+  const maxFieldY = py;
   field('最大震度', 'Max Intensity', maxScale, 68);
+  // 🎨 最大震度の脇に参照デザインの四角震度アイコンを置く。
+  parts.push(
+    intensityIconSvg(maxScale, {x: px + 118, y: maxFieldY + 10, size: 64}),
+  );
   const magnitude = magnitudeOf(event.magnitude);
   if (magnitude !== null) {
     field('規模', 'Magnitude', `M${magnitude.toFixed(1)}`, 40);
@@ -678,7 +684,7 @@ export function renderQuakeDistributionSvg(
   const depthKm = depthKmOf(event.depthKm);
   if (depthKm !== null) {
     parts.push(
-      `<text x="${px}" y="${py + 8}" font-size="19" font-weight="bold" fill="#e8eef4">` +
+      `<text x="${px}" y="${py + 8}" font-size="19" font-weight="bold" fill="#ffffff">` +
         `深さ <tspan font-size="20" fill="#ffffff">約${Math.round(depthKm)}km</tspan></text>`,
     );
     py += 42;
@@ -692,6 +698,17 @@ export function renderQuakeDistributionSvg(
       36,
       tsunami === 'warning' || tsunami === 'watch' ? '#ff8a80' : '#ffffff',
     );
+  }
+
+  // 🌋 長周期地震動階級（データがある場合のみ、概観図と重ならない範囲）。
+  const longPeriod = longPeriodClassOf(event);
+  if (longPeriod !== null && py + 44 < 675 - 168) {
+    parts.push(
+      longPeriodIconSvg(longPeriod, {x: px, y: py, size: 38}),
+      `<text x="${px + 50}" y="${py + 27}" font-size="19" font-weight="bold" ` +
+        `fill="#ffffff">長周期地震動階級 ${longPeriod}</text>`,
+    );
+    py += 52;
   }
 
   // 🌋 右下：概観図。日本列島だけでは横長の枠に収まらず小さくなる
@@ -710,8 +727,8 @@ export function renderQuakeDistributionSvg(
     scale: Math.min(ovW / (40 * Math.cos((36.5 * Math.PI) / 180)), ovH / 21),
   };
   parts.push(
-    `<rect x="${ovX}" y="${ovY}" width="${ovW}" height="${ovH}" fill="#a8c8e4" ` +
-      'stroke="#3a4654" stroke-width="1.5"/>',
+    `<rect x="${ovX}" y="${ovY}" width="${ovW}" height="${ovH}" fill="#0a0a0c" ` +
+      'stroke="#3a3f47" stroke-width="1.5"/>',
     '<defs><clipPath id="atlas-quake-overview-clip">' +
       `<rect x="${ovX}" y="${ovY}" width="${ovW}" height="${ovH}"/></clipPath></defs>`,
     '<g clip-path="url(#atlas-quake-overview-clip)">',
@@ -782,10 +799,10 @@ export function renderQuakeDistributionSvg(
     Math.min(15, Math.floor((mapW - 24) / Math.max(1, footerUnits))),
   );
   parts.push(
-    `<rect x="0" y="642" width="${mapW}" height="33" fill="#10151c"/>`,
+    `<rect x="0" y="642" width="${mapW}" height="33" fill="#0a0a0c"/>`,
     // 💡 フッターは字形を歪めるtextLengthを使わず、幅に合わせて字送りだけ調整する。
     `<text x="${mapW / 2}" y="664" font-size="${footerFont}" text-anchor="middle" ` +
-      `fill="#c8d4e0">${escapeXml(footer)}</text>`,
+      `fill="#a7b0ba">${escapeXml(footer)}</text>`,
     '</g></svg>',
   );
   return parts.join('\n');

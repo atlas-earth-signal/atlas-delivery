@@ -22,7 +22,18 @@ import {
   type PrimaryMetric,
 } from './card-content.ts';
 import {mapSvg, textColorOn} from './card-map.ts';
-import {kindLabel, severityColorOf, statusLabelFor} from './labels.ts';
+import {
+  intensityIconSvg,
+  longPeriodIconSvg,
+  volcanoLevelIconSvg,
+} from './icons.ts';
+import {renderOutageCardSvg} from './outage-card.ts';
+import {
+  kindAccentColorOf,
+  kindEnglishLabel,
+  kindLabel,
+  statusLabelFor,
+} from './labels.ts';
 import {renderQuakeDistributionSvg} from './quake-map.ts';
 import {
   cleanText,
@@ -39,7 +50,11 @@ import {
  */
 export {
   FLASH_IMAGE_KINDS,
+  KIND_ACCENT_COLORS,
+  KIND_ENGLISH_LABELS,
   KIND_LABELS,
+  kindAccentColorOf,
+  kindEnglishLabel,
   kindLabel,
   shouldAttachFlashImage,
   statusLabel,
@@ -48,9 +63,37 @@ export {
 export {
   INTENSITY_COLORS,
   INTENSITY_LABELS,
+  INTENSITY_MINI_COLORS,
+  INTENSITY_MINI_TEXT_COLORS,
+  INTENSITY_TEXT_COLORS,
+  LONG_PERIOD_COLORS,
+  LONG_PERIOD_TEXT_COLORS,
+  longPeriodClassOf,
   maxIntensityOf,
   normalizeIntensity,
+  OUTAGE_COLORS,
+  outageColorForHouseholds,
+  VOLCANO_LEVEL_COLORS,
+  VOLCANO_LEVEL_TEXT_COLORS,
 } from './intensity.ts';
+export {
+  epicenterIconSvg,
+  epicenterVariantOf,
+  intensityIconSvg,
+  intensityMiniIconSvg,
+  longPeriodIconSvg,
+  volcanoLevelIconSvg,
+  type EpicenterIconVariant,
+  type IntensityIconOptions,
+} from './icons.ts';
+export {
+  outageStatusOf,
+  parseOutageMunicipalities,
+  renderOutageCardSvg,
+  type OutageCardOptions,
+  type OutageMunicipality,
+  type OutageStatus,
+} from './outage-card.ts';
 export {
   changeNoteOf,
   fitSupplement,
@@ -92,10 +135,11 @@ export {escapeXml, formatJst, formatJstShort, wrapText} from './text.ts';
  * ポリゴンから導出し、全種別で輪郭を一致させる。海外地図は
  * Natural Earth形状（パブリックドメイン。geo-data.ts参照）を
  * 描く：対象都道府県は斜線と輪郭で示し（凡例「対象地域」、
- * 気象庁震度色と混同できないパターン）、震源には引き出し線付き
+ * 震度色と混同できないパターン）、震源には引き出し線付き
  * 地域ラベルを付け、ラベルは予約領域（概観、スケールバー、方位矢印、
  * 震源ラベル）との衝突をチェックし、震度凡例は地図内に押し込まず
- * 地図の下に実寸で置く。観測点ごとの震度セルは再現しない：
+ * 地図の下に実寸で置く。見た目は参照デザインに合わせ黒背景・
+ * 白〜灰色枠パネル・暗色地図基盤とし、停電は専用カードで描く。観測点ごとの震度セルは再現しない：
  * 取り込みはまだ構造化された観測点震度を持たない
  * （docs/known-limitations.md 参照）。都道府県が色付けされるのは、
  * 出典が metadata.intensityAreas に地域別震度を提供する場合のみ。
@@ -145,6 +189,23 @@ function dimensionOf(value: number | undefined, fallback: number): number {
 }
 
 /**
+ * 🎨 事実チップ左の参照デザインアイコン（40px角）。
+ */
+function factChipIcon(
+  icon: NonNullable<import('./card-content.ts').FactChip['icon']>,
+  x: number,
+  y: number,
+): string {
+  if (icon.type === 'intensity') {
+    return intensityIconSvg(icon.value, {x, y, size: 40});
+  }
+  if (icon.type === 'longPeriod') {
+    return longPeriodIconSvg(icon.value, {x, y, size: 40});
+  }
+  return volcanoLevelIconSvg(icon.value, {x, y: y + 2, width: 40, height: 36});
+}
+
+/**
  * 🖼️ 1イベントを独立SVGカードとして描画する（既定1200x675）。
  * 純粋かつ同期的。奇妙な入力でも決して投げない（欠落フィールドは
  * 省略、長文は折り返し、マークアップはエスケープ）。
@@ -161,6 +222,15 @@ export function renderEventCardSvg(
       : opts.transition === 'expired' && !isClosedEvent(input)
         ? {...input, status: 'expired'}
         : input;
+  // ⚡ 停電は参照デザインの専用カード（市区町村地図＋右パネル）。
+  if (event.kind === 'power-outage') {
+    return renderOutageCardSvg(event, {
+      sourceName: opts.sourceName,
+      attribution: opts.attribution,
+      width: opts.width,
+      height: opts.height,
+    });
+  }
   // 🌋 観測点別震度のある国内地震は震度分布図形式で描く。
   // 描けない場合（分布なし・海外・位置なし）は通常カードへ戻る。
   const distribution = renderQuakeDistributionSvg(event, {
@@ -176,9 +246,10 @@ export function renderEventCardSvg(
   const W = dimensionOf(opts.width, EVENT_CARD_WIDTH);
   const H = dimensionOf(opts.height, EVENT_CARD_HEIGHT);
   // 🚀 終了状態は重要度色ではなく復旧・解除の緑で示す。
-  const sevColor = isClosedCardEvent(event)
+  // 🎨 種別色アクセント（全34種別。終了状態は復旧・解除の緑）。
+  const accentColor = isClosedCardEvent(event)
     ? '#27ae60'
-    : severityColorOf(event.severity);
+    : kindAccentColorOf(event.kind);
   const lat = finiteNumber(event.latitude);
   const lon = finiteNumber(event.longitude);
   const hasMap =
@@ -231,8 +302,9 @@ export function renderEventCardSvg(
   const parts: string[] = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" ` +
       `viewBox="0 0 ${W} ${H}" font-family="${FONT_STACK}">`,
-    `<rect width="${W}" height="${H}" fill="#16283f"/>`,
-    `<rect width="${W}" height="14" fill="${sevColor}"/>`,
+    `<rect width="${W}" height="${H}" fill="#0a0a0c"/>`,
+    `<rect x="1" y="1" width="${W - 2}" height="${H - 2}" fill="none" stroke="#3a3f47" stroke-width="2"/>`,
+    `<rect width="${W}" height="14" fill="${accentColor}"/>`,
   ];
 
   // 🕐 ヘッダー：種別チップ + 読者向け状態 + 時刻。重要度は帯/チップの
@@ -251,17 +323,17 @@ export function renderEventCardSvg(
   const chipW = 40 + textEm(chip) * chipFont;
   parts.push(
     `<rect x="${pad}" y="34" width="${chipW.toFixed(0)}" height="52" rx="11" ` +
-      `fill="${sevColor}"/>`,
+      `fill="${accentColor}"/>`,
     `<text x="${pad + chipW / 2}" y="70" font-size="${chipFont}" font-weight="bold" ` +
-      `text-anchor="middle" fill="${textColorOn(sevColor)}">${escapeXml(chip)}</text>`,
+      `text-anchor="middle" fill="${textColorOn(accentColor)}">${escapeXml(chip)}</text>`,
   );
   let headerX = pad + chipW + 16;
   if (status) {
     parts.push(
       `<rect x="${headerX}" y="38" width="${statusW.toFixed(0)}" height="44" rx="22" ` +
-        'fill="none" stroke="#9db8d2" stroke-width="2"/>',
+        'fill="none" stroke="#d7dde6" stroke-width="2"/>',
       `<text x="${headerX + statusW / 2}" y="69" font-size="26" font-weight="bold" ` +
-        `text-anchor="middle" fill="#d7e3f2">${escapeXml(status)}</text>`,
+        `text-anchor="middle" fill="#ffffff">${escapeXml(status)}</text>`,
     );
     headerX += statusW + 16;
   }
@@ -312,7 +384,7 @@ export function renderEventCardSvg(
     const subLines = wrapText(subtitle, textW / 30, 2);
     subLines.forEach((line, i) => {
       parts.push(
-        `<text x="${pad}" y="${cursorY + i * 38}" font-size="30" font-weight="bold" fill="#bcd2ea">` +
+        `<text x="${pad}" y="${cursorY + i * 38}" font-size="30" font-weight="bold" fill="#d7dde6">` +
           `${escapeXml(line)}</text>`,
       );
     });
@@ -336,10 +408,19 @@ export function renderEventCardSvg(
       ? {
           label: '対象地域',
           value: regionText,
-          color: sevColor,
+          color: accentColor,
         }
       : null;
-  const panel = primary ?? regionPanel;
+  // 🎨 全種別で主指標パネルを持つ：代表値が無ければ対象地域、
+  // それも無ければ種別と状態をパネルにする。
+  const fallbackPanel: PrimaryMetric = regionText
+    ? {label: '対象地域', value: regionText, color: accentColor}
+    : {
+        label: kindLabel(event.kind),
+        value: closedCard ? '解除' : '発表中',
+        color: accentColor,
+      };
+  const panel = primary ?? regionPanel ?? fallbackPanel;
   const chips = factChips(event, headline, subtitle, panel, hasMap);
   if (panel) {
     const panelW =
@@ -348,7 +429,7 @@ export function renderEventCardSvg(
         : hasMap
           ? 264
           : 340;
-    const fg = textColorOn(panel.color);
+    const fg = panel.textColor ?? textColorOn(panel.color);
     const panelLabel = fitFont(panel.label, panelW - 40, 23, 16);
     const panelValue = fitFont(
       panel.value,
@@ -356,14 +437,93 @@ export function renderEventCardSvg(
       panelH < 120 ? 38 : panelH < 140 ? 46 : 72,
       22,
     );
+    const panelEnglishByLabel: Record<string, string> = {
+      最大震度: 'Intensity',
+      予想最大震度: 'Intensity',
+      噴火警戒レベル: 'Volcano',
+      予想される津波の高さ: 'Tsunami Height',
+      警戒レベル: 'Alert Level',
+      雷活動度: 'Lightning',
+      停電戸数: 'Households',
+      規制内容: 'Restriction',
+      発表中: 'In Effect',
+      河川水位: 'River Level',
+      天気: 'Weather',
+      早期注意: 'Early Warning',
+      地震の規模: 'Magnitude',
+      '地震の規模（予想）': 'Magnitude',
+      緊急地震速報: 'EEW',
+      対象地域: 'Area',
+      中心気圧: 'Pressure',
+      最大風速: 'Max Wind',
+      '暑さ指数（WBGT）': 'WBGT',
+      貯水率: 'Storage',
+      放流量: 'Discharge',
+      放流状況: 'Discharge',
+      潮位: 'Tide Level',
+      有義波高: 'Wave Height',
+      'PM2.5濃度': 'PM2.5',
+      通信事業者: 'Carrier',
+      交通状況: 'Traffic',
+      状態: 'Status',
+      通信状態: 'Telecom',
+      避難情報: 'Evacuation',
+      津波: 'Tsunami',
+      消防庁報告: 'FDMA',
+    };
+    const panelEnglishCandidate =
+      panelEnglishByLabel[panel.label] ??
+      (panel.label.startsWith('発表中')
+        ? 'In Effect'
+        : panel.label === kindLabel(event.kind)
+          ? kindEnglishLabel(event.kind)
+          : '');
+    // 💡 ラベルと重なる場合は英字添えを省く（可読性優先）。
+    const panelEnglish =
+      panelEnglishCandidate &&
+      24 +
+        textEm(panelLabel.text) * panelLabel.font +
+        12 +
+        textEm(panelEnglishCandidate) * 19 <=
+        panelW - 20
+        ? panelEnglishCandidate
+        : '';
     parts.push(
       `<rect x="${pad}" y="${panelY}" width="${panelW}" height="${panelH}" rx="14" ` +
-        `fill="${panel.color}"/>`,
+        `fill="${panel.color}" stroke="#e5e7eb" stroke-width="1.5"/>`,
       `<text x="${pad + 24}" y="${panelY + 42}" font-size="${panelLabel.font}" font-weight="bold" ` +
         `fill="${fg}">${escapeXml(panelLabel.text)}</text>`,
+    );
+    if (panelEnglish) {
+      parts.push(
+        `<text x="${pad + panelW - 20}" y="${panelY + 42}" font-size="19" ` +
+          `font-weight="bold" text-anchor="end" fill="${fg}">${panelEnglish}</text>`,
+      );
+    }
+    parts.push(
       `<text x="${pad + 24}" y="${panelY + panelH - 26}" font-size="${panelValue.font}" ` +
         `font-weight="bold" fill="${fg}">${escapeXml(panelValue.text)}</text>`,
     );
+    // 🎨 主指標パネル右下に参照デザインのアイコンを重ねる。
+    if (panel.icon?.type === 'intensity') {
+      const iconSize = Math.min(64, panelH - 64);
+      parts.push(
+        intensityIconSvg(panel.icon.value, {
+          x: pad + panelW - iconSize - 18,
+          y: panelY + panelH - iconSize - 16,
+          size: iconSize,
+        }),
+      );
+    } else if (panel.icon?.type === 'volcano') {
+      parts.push(
+        volcanoLevelIconSvg(panel.icon.value, {
+          x: pad + panelW - 76,
+          y: panelY + panelH - 58,
+          width: 58,
+          height: 42,
+        }),
+      );
+    }
     const chipAreaX = pad + panelW + 18;
     const chipAreaW = pad + textW - chipAreaX;
     const cols = hasMap ? 2 : Math.min(3, Math.max(1, chips.length));
@@ -372,16 +532,20 @@ export function renderEventCardSvg(
     chips.forEach((fact, i) => {
       const cx = chipAreaX + (i % cols) * (chipW2 + 12);
       const cy = panelY + Math.floor(i / cols) * (chipH + 12);
-      const chipLabel = fitFont(fact.label, chipW2 - 24, 19, 16);
-      const chipValue = fitFont(fact.value, chipW2 - 24, 30, 18);
+      const iconW = fact.icon ? 48 : 0;
+      const chipLabel = fitFont(fact.label, chipW2 - 24 - iconW, 19, 16);
+      const chipValue = fitFont(fact.value, chipW2 - 24 - iconW, 30, 18);
       parts.push(
         `<rect x="${cx.toFixed(0)}" y="${cy}" width="${chipW2.toFixed(0)}" height="${chipH}" ` +
-          'rx="10" fill="#1e3a5c"/>',
-        `<text x="${(cx + 14).toFixed(0)}" y="${cy + 25}" font-size="${chipLabel.font}" font-weight="bold" fill="#8fb0cf">` +
+          'rx="10" fill="#111318" stroke="#3a3f47"/>',
+        `<text x="${(cx + 14 + iconW).toFixed(0)}" y="${cy + 25}" font-size="${chipLabel.font}" font-weight="bold" fill="#a7b0ba">` +
           `${escapeXml(chipLabel.text)}</text>`,
-        `<text x="${(cx + 14).toFixed(0)}" y="${cy + chipH - 10}" font-size="${chipValue.font}" ` +
-          `font-weight="bold" fill="#eef4fb">${escapeXml(chipValue.text)}</text>`,
+        `<text x="${(cx + 14 + iconW).toFixed(0)}" y="${cy + chipH - 10}" font-size="${chipValue.font}" ` +
+          `font-weight="bold" fill="#ffffff">${escapeXml(chipValue.text)}</text>`,
       );
+      if (fact.icon) {
+        parts.push(factChipIcon(fact.icon, cx + 12, cy + (chipH - 40) / 2));
+      }
     });
     const chipRows = chips.length ? Math.ceil(chips.length / cols) : 0;
     cursorY =
@@ -392,16 +556,20 @@ export function renderEventCardSvg(
     chips.forEach((fact, i) => {
       const cx = pad + (i % cols) * (chipW2 + 14);
       const cy = panelY + Math.floor(i / cols) * 96;
-      const chipLabel = fitFont(fact.label, chipW2 - 28, 20, 16);
-      const chipValue = fitFont(fact.value, chipW2 - 28, 32, 18);
+      const iconW = fact.icon ? 52 : 0;
+      const chipLabel = fitFont(fact.label, chipW2 - 28 - iconW, 20, 16);
+      const chipValue = fitFont(fact.value, chipW2 - 28 - iconW, 32, 18);
       parts.push(
         `<rect x="${cx.toFixed(0)}" y="${cy}" width="${chipW2.toFixed(0)}" height="84" ` +
-          'rx="11" fill="#1e3a5c"/>',
-        `<text x="${(cx + 16).toFixed(0)}" y="${cy + 32}" font-size="${chipLabel.font}" font-weight="bold" fill="#8fb0cf">` +
+          'rx="11" fill="#111318" stroke="#3a3f47"/>',
+        `<text x="${(cx + 16 + iconW).toFixed(0)}" y="${cy + 32}" font-size="${chipLabel.font}" font-weight="bold" fill="#a7b0ba">` +
           `${escapeXml(chipLabel.text)}</text>`,
-        `<text x="${(cx + 16).toFixed(0)}" y="${cy + 70}" font-size="${chipValue.font}" ` +
-          `font-weight="bold" fill="#eef4fb">${escapeXml(chipValue.text)}</text>`,
+        `<text x="${(cx + 16 + iconW).toFixed(0)}" y="${cy + 70}" font-size="${chipValue.font}" ` +
+          `font-weight="bold" fill="#ffffff">${escapeXml(chipValue.text)}</text>`,
       );
+      if (fact.icon) {
+        parts.push(factChipIcon(fact.icon, cx + 14, cy + 22));
+      }
     });
     cursorY = panelY + Math.ceil(chips.length / cols) * 96 - 12;
   }
@@ -467,23 +635,23 @@ export function renderEventCardSvg(
         : Math.max(totalLines * supplementLineH + 34, availableH);
       parts.push(
         `<rect x="${pad}" y="${boxY}" width="${textW}" height="${boxH}" rx="12" ` +
-          'fill="#1b3350"/>',
+          'fill="#111318" stroke="#3a3f47"/>',
         `<rect x="${pad}" y="${boxY}" width="7" height="${boxH}" rx="3" ` +
-          `fill="${sevColor}"/>`,
+          `fill="${accentColor}"/>`,
       );
       const textTop =
         boxY + 44 + Math.max(0, (boxH - 34 - totalLines * supplementLineH) / 2);
       lines.forEach((line, i) => {
         parts.push(
           `<text x="${pad + 28}" y="${textTop + i * supplementLineH}" ` +
-            `font-size="${suppFont}" fill="#e6eff9">${escapeXml(line)}</text>`,
+            `font-size="${suppFont}" fill="#ffffff">${escapeXml(line)}</text>`,
         );
       });
       descLines.forEach((line, i) => {
         parts.push(
           `<text x="${pad + 28}" ` +
             `y="${textTop + (lines.length + i) * supplementLineH}" ` +
-            `font-size="${supplementFont - 3}" fill="#9db8d2">${escapeXml(line)}</text>`,
+            `font-size="${supplementFont - 3}" fill="#a7b0ba">${escapeXml(line)}</text>`,
         );
       });
     }
@@ -514,20 +682,20 @@ export function renderEventCardSvg(
   }
   parts.push(
     `<line x1="${pad}" y1="${footerLineY}" x2="${W - pad}" y2="${footerLineY}" ` +
-      'stroke="#33506e"/>',
+      'stroke="#3a3f47"/>',
   );
   if (footerLeft) {
     // 📄 帰属+免責は両方残らなければならない：長い帰属の陰で免責を
     // 切り捨てず、縮小する。
     const footer = fitFont(footerLeft, W - pad * 2 - 130, 20, 16);
     parts.push(
-      `<text x="${pad}" y="${footerLineY + 30}" font-size="${footer.font}" font-weight="bold" fill="#9db8d2">` +
+      `<text x="${pad}" y="${footerLineY + 30}" font-size="${footer.font}" font-weight="bold" fill="#a7b0ba">` +
         `${escapeXml(footer.text)}</text>`,
     );
   }
   parts.push(
     `<text x="${W - pad}" y="${footerLineY + 30}" font-size="22" font-weight="bold" ` +
-      'letter-spacing="1" text-anchor="end" fill="#d7e3f2">ATLAS</text>',
+      'letter-spacing="1" text-anchor="end" fill="#ffffff">ATLAS</text>',
     '</svg>',
   );
   return parts.join('\n');
