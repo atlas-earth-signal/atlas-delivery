@@ -172,7 +172,34 @@ export function longPeriodIconSvg(
 }
 
 /**
- * 🌋 噴火警戒レベルpill（背景色＋数字、幅があればラベル付き）。
+ * 🌋 火山ピクトグラム（噴煙＋火口の山影）。白素材の代替として
+ * pill内へ数字と並べて描く。
+ */
+export function volcanoPictogramSvg(
+  cx: number,
+  cy: number,
+  width: number,
+  fill: string,
+): string {
+  const s = width / 100;
+  const px = (vx: number) => n(cx + (vx - 50) * s);
+  const py = (vy: number) => n(cy + (vy - 50) * s);
+  const circle = (vx: number, vy: number, r: number) =>
+    `<circle cx="${px(vx)}" cy="${py(vy)}" r="${n(r * s)}" fill="${fill}"/>`;
+  const mountain =
+    `M${px(8)} ${py(88)} L${px(38)} ${py(40)} L${px(46)} ${py(50)} ` +
+    `L${px(54)} ${py(50)} L${px(62)} ${py(40)} L${px(92)} ${py(88)} Z`;
+  return (
+    circle(50, 18, 11) +
+    circle(36, 27, 7.5) +
+    circle(64, 27, 7.5) +
+    `<path d="${mountain}" fill="${fill}"/>`
+  );
+}
+
+/**
+ * 🌋 噴火警戒レベルpill（背景色＋ピクトグラム＋数字、
+ * 幅があればラベル付き）。
  */
 export function volcanoLevelIconSvg(
   level: number | string | null | undefined,
@@ -186,13 +213,18 @@ export function volcanoLevelIconSvg(
   const y = Number.isFinite(opts.y) ? opts.y : 0;
   const color = VOLCANO_LEVEL_COLORS[String(lv)]!;
   const fg = VOLCANO_LEVEL_TEXT_COLORS[String(lv)]!;
-  const label = w >= 150 ? `噴火警戒レベル ${lv}` : String(lv);
-  const font = Math.max(16, Math.round(h * (w >= 150 ? 0.42 : 0.58)));
+  const wide = w >= 150;
+  const label = wide ? `噴火警戒レベル ${lv}` : String(lv);
+  const font = Math.max(16, Math.round(h * (wide ? 0.42 : 0.58)));
+  const iconW = h * 0.92;
+  const textX = wide ? x + w / 2 + iconW * 0.42 : x + w / 2 + iconW * 0.34;
+  const iconX = wide ? x + iconW * 0.72 : x + w / 2 - iconW * 0.52;
   return (
     `<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(h)}" ` +
     `rx="${n(Math.min(12, h * 0.3))}" fill="${color}" ` +
     'stroke="#0a0a0c" stroke-width="1"/>' +
-    `<text x="${n(x + w / 2)}" y="${n(y + h / 2)}" font-size="${font}" ` +
+    volcanoPictogramSvg(iconX, y + h / 2, iconW, fg) +
+    `<text x="${n(textX)}" y="${n(y + h / 2)}" font-size="${font}" ` +
     'font-weight="bold" text-anchor="middle" dominant-baseline="central" ' +
     `fill="${fg}">${escapeXml(label)}</text>`
   );
