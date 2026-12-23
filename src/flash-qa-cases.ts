@@ -370,6 +370,24 @@ const BASE: Record<Kind, EventCardInput> = {
     severity: 'low',
     latitude: 43.06,
     longitude: 141.35,
+    // 🚧 道路規制の構造化諸元（代表値）。主指標＋チップ7件の
+    // レイアウトをQAマトリクスで担保する。
+    metadata: {
+      prefecture: '北海道',
+      roadName: '国道230号',
+      roadSection: '札幌市〜定山渓',
+      roadSectionStart: '札幌市',
+      roadSectionEnd: '定山渓',
+      roadCause: '土砂崩れ',
+      roadDirection: '上下線',
+      roadRestrictionType: '全面通行止め',
+      roadCategory: '国道',
+      roadSectionLengthKm: 12.3,
+      restrictionStartedAt: '2026-12-12T09:00:00+09:00',
+      restrictionScheduledEndAt: '2026-12-13T17:00:00+09:00',
+      section: '札幌市〜定山渓',
+      cause: '土砂崩れ',
+    },
   },
   userquake: {
     kind: 'userquake',
@@ -403,11 +421,29 @@ const BASE: Record<Kind, EventCardInput> = {
   'traffic-anomaly': {
     kind: 'traffic-anomaly',
     title: '交通異常 愛知県名古屋市',
-    body: '渋滞が発生しています。今後の情報に注意してください。',
+    body: '車線規制が行われています。今後の情報に注意してください。',
     region: '愛知県名古屋市',
     severity: 'low',
     latitude: 35.18,
     longitude: 136.91,
+    // 🚧 traffic-anomalyにも道路規制の構造化諸元が来た場合の
+    // 代表値（速度・渋滞長は元データに無いため出さない）。
+    metadata: {
+      prefecture: '愛知県',
+      roadName: '東名阪自動車道',
+      roadSection: '名古屋IC〜蟹江IC',
+      roadSectionStart: '名古屋IC',
+      roadSectionEnd: '蟹江IC',
+      roadCause: '事故',
+      roadDirection: '上り',
+      roadRestrictionType: '車線規制',
+      roadCategory: '高速道路',
+      roadSectionLengthKm: 3.5,
+      restrictionStartedAt: '2026-12-12T14:00:00+09:00',
+      restrictionScheduledEndAt: '2026-12-12T18:00:00+09:00',
+      section: '名古屋IC〜蟹江IC',
+      cause: '事故',
+    },
   },
   wave: {
     kind: 'wave',

@@ -436,6 +436,94 @@ describe('reference design', () => {
     );
   });
 
+  test('road restriction metadata reaches primary metric and chips', () => {
+    const chipsOf = (event: EventCardInput, headline: string) =>
+      factChips(event, headline, null, primaryMetricOf(event), true).map(
+        c => `${c.label}:${c.value}`,
+      );
+    // 🚧 規制種別が主指標、残り7項目がチップ。延長は渋滞長と
+    // 表示しない。互換キーより構造化キーを優先する。
+    const road: EventCardInput = {
+      kind: 'road-closure',
+      title: '国道230号 通行止め 北海道札幌市',
+      region: '北海道札幌市',
+      severity: 'low',
+      latitude: 43.06,
+      longitude: 141.35,
+      metadata: {
+        prefecture: '北海道',
+        roadName: '国道230号',
+        roadSection: '札幌市〜定山渓',
+        roadSectionStart: '札幌市',
+        roadSectionEnd: '定山渓',
+        roadCause: '土砂崩れ',
+        roadDirection: '上下線',
+        roadRestrictionType: '全面通行止め',
+        roadCategory: '国道',
+        roadSectionLengthKm: 12.3,
+        restrictionStartedAt: '2026-12-12T09:00:00+09:00',
+        restrictionScheduledEndAt: '2026-12-13T17:00:00+09:00',
+        section: '互換区間',
+        cause: '互換原因',
+      },
+    };
+    expect(primaryMetricOf(road)).toMatchObject({
+      label: '規制種別',
+      value: '全面通行止め',
+    });
+    expect(chipsOf(road, '国道230号')).toEqual([
+      '路線:国道230号',
+      '区間:札幌市〜定山渓',
+      '方向:上下線',
+      '原因:土砂崩れ',
+      '規制延長:12.3km',
+      '開始:12月12日 09:00',
+      '解除予定:12月13日 17:00',
+    ]);
+    const svg = renderEventCardSvg(road);
+    for (const text of [
+      '全面通行止め',
+      '札幌市〜定山渓',
+      '規制延長',
+      '12.3km',
+      '解除予定',
+    ]) {
+      expect(svg).toContain(text);
+    }
+    expect(svg).not.toContain('渋滞長');
+    // 🚧 null項目はチップを作らず、区間は始点〜終点、原因は
+    // 互換キーで補う。不正な日時・0の延長も出さない。
+    const sparse: EventCardInput = {
+      kind: 'traffic-anomaly',
+      title: '交通異常 東名阪自動車道',
+      region: '愛知県名古屋市',
+      severity: 'low',
+      metadata: {
+        roadName: '東名阪自動車道',
+        roadSection: null,
+        roadSectionStart: '名古屋IC',
+        roadSectionEnd: '蟹江IC',
+        roadCause: null,
+        cause: '事故',
+        roadDirection: null,
+        roadRestrictionType: '車線規制',
+        roadSectionLengthKm: 0,
+        restrictionStartedAt: 'not-a-date',
+        restrictionScheduledEndAt: null,
+      },
+    };
+    expect(primaryMetricOf(sparse)?.value).toBe('車線規制');
+    expect(chipsOf(sparse, '交通異常')).toEqual([
+      '路線:東名阪自動車道',
+      '区間:名古屋IC〜蟹江IC',
+      '原因:事故',
+    ]);
+    // 🚧 解除済みカードでは継続中の諸元チップを出さない。
+    const closed: EventCardInput = {...road, status: 'resolved'};
+    expect(primaryMetricOf(closed)?.value).toBe('解除');
+    expect(chipsOf(closed, '規制解除')).toEqual(['地域:北海道札幌市']);
+  });
+
   test('dam discharge unknown is not asserted as no discharge', () => {
     // 💡 取り込み側は放流量不明でも discharging:false を入れる。
     expect(damDischargeLabelOf({discharging: false, outflow: null})).toBe(

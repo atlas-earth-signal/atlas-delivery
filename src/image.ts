@@ -426,12 +426,25 @@ export function renderEventCardSvg(
   const panel = primary ?? regionPanel ?? fallbackPanel;
   const chips = factChips(event, headline, subtitle, panel, hasMap);
   if (panel) {
+    // 🚧 道路規制のようにチップが多い場合は主指標パネルを
+    // 狭めてチップ枠を広げ、諸元7件を補足ボックスを潰さず収める。
+    const manyChips = chips.length > 4;
     const panelW =
       chips.length === 0
         ? Math.min(textW, hasMap ? 380 : 560)
         : hasMap
-          ? 264
+          ? manyChips
+            ? 224
+            : 264
           : 340;
+    // 🚧 多チップ時は高さ・間隔を詰め、4行でも補足ボックスを
+    // 2行残す。主指標パネルはチップ全体の高さに揃える。
+    const cols = hasMap ? 2 : Math.min(3, Math.max(1, chips.length));
+    const chipH = hasMap ? (manyChips ? 54 : 68) : 82;
+    const chipGap = manyChips && hasMap ? 10 : 12;
+    const chipRows = chips.length ? Math.ceil(chips.length / cols) : 0;
+    const chipsH = chipRows ? chipRows * (chipH + chipGap) - chipGap : 0;
+    const panelBoxH = manyChips ? Math.max(panelH, chipsH) : panelH;
     const fg = panel.textColor ?? textColorOn(panel.color);
     const panelLabel = fitFont(panel.label, panelW - 40, 23, 16);
     const panelValue = fitFont(
@@ -448,7 +461,7 @@ export function renderEventCardSvg(
       警戒レベル: 'Alert Level',
       雷活動度: 'Lightning',
       停電戸数: 'Households',
-      規制内容: 'Restriction',
+      規制種別: 'Restriction',
       発表中: 'In Effect',
       河川水位: 'River Level',
       天気: 'Weather',
@@ -497,7 +510,7 @@ export function renderEventCardSvg(
         ? panelEnglishCandidate
         : '';
     parts.push(
-      `<rect x="${pad}" y="${panelY}" width="${panelW}" height="${panelH}" rx="14" ` +
+      `<rect x="${pad}" y="${panelY}" width="${panelW}" height="${panelBoxH}" rx="14" ` +
         `fill="${panel.color}" stroke="#e5e7eb" stroke-width="1.5"/>`,
       `<text x="${pad + 24}" y="${panelY + 42}" font-size="${panelLabel.font}" font-weight="bold" ` +
         `fill="${fg}">${escapeXml(panelLabel.text)}</text>`,
@@ -509,7 +522,7 @@ export function renderEventCardSvg(
       );
     }
     parts.push(
-      `<text x="${pad + 24}" y="${panelY + panelH - 26}" font-size="${panelValue.font}" ` +
+      `<text x="${pad + 24}" y="${panelY + panelBoxH - 26}" font-size="${panelValue.font}" ` +
         `font-weight="bold" fill="${fg}">${escapeXml(panelValue.text)}</text>`,
     );
     // 🎨 主指標パネル右下に参照デザインのアイコンを重ねる。
@@ -518,7 +531,7 @@ export function renderEventCardSvg(
       parts.push(
         intensityIconSvg(panel.icon.value, {
           x: pad + panelW - iconSize - 18,
-          y: panelY + panelH - iconSize - 16,
+          y: panelY + panelBoxH - iconSize - 16,
           size: iconSize,
         }),
       );
@@ -526,7 +539,7 @@ export function renderEventCardSvg(
       parts.push(
         volcanoLevelIconSvg(panel.icon.value, {
           x: pad + panelW - 76,
-          y: panelY + panelH - 58,
+          y: panelY + panelBoxH - 58,
           width: 58,
           height: 42,
         }),
@@ -534,32 +547,33 @@ export function renderEventCardSvg(
     }
     const chipAreaX = pad + panelW + 18;
     const chipAreaW = pad + textW - chipAreaX;
-    const cols = hasMap ? 2 : Math.min(3, Math.max(1, chips.length));
-    const chipW2 = (chipAreaW - (cols - 1) * 12) / cols;
-    const chipH = hasMap ? 68 : 82;
+    const chipW2 = (chipAreaW - (cols - 1) * chipGap) / cols;
     chips.forEach((fact, i) => {
-      const cx = chipAreaX + (i % cols) * (chipW2 + 12);
-      const cy = panelY + Math.floor(i / cols) * (chipH + 12);
+      const cx = chipAreaX + (i % cols) * (chipW2 + chipGap);
+      const cy = panelY + Math.floor(i / cols) * (chipH + chipGap);
       const iconW = fact.icon ? 48 : 0;
       const chipLabel = fitFont(fact.label, chipW2 - 24 - iconW, 19, 16);
       // 💡 長い名称チップ（河川・ダム名等）が枠からはみ出さないよう
       // 最小フォント規則（16px）まで縮小を許す。
-      const chipValue = fitFont(fact.value, chipW2 - 24 - iconW, 30, 16);
+      const chipValue = fitFont(
+        fact.value,
+        chipW2 - 24 - iconW,
+        manyChips && hasMap ? 24 : 30,
+        16,
+      );
       parts.push(
         `<rect x="${cx.toFixed(0)}" y="${cy}" width="${chipW2.toFixed(0)}" height="${chipH}" ` +
           'rx="10" fill="#111318" stroke="#3a3f47"/>',
-        `<text x="${(cx + 14 + iconW).toFixed(0)}" y="${cy + 25}" font-size="${chipLabel.font}" font-weight="bold" fill="#a7b0ba">` +
+        `<text x="${(cx + 14 + iconW).toFixed(0)}" y="${cy + (manyChips && hasMap ? 20 : 25)}" font-size="${chipLabel.font}" font-weight="bold" fill="#a7b0ba">` +
           `${escapeXml(chipLabel.text)}</text>`,
-        `<text x="${(cx + 14 + iconW).toFixed(0)}" y="${cy + chipH - 10}" font-size="${chipValue.font}" ` +
+        `<text x="${(cx + 14 + iconW).toFixed(0)}" y="${cy + chipH - (manyChips && hasMap ? 7 : 10)}" font-size="${chipValue.font}" ` +
           `font-weight="bold" fill="#ffffff">${escapeXml(chipValue.text)}</text>`,
       );
       if (fact.icon) {
         parts.push(factChipIcon(fact.icon, cx + 12, cy + (chipH - 40) / 2));
       }
     });
-    const chipRows = chips.length ? Math.ceil(chips.length / cols) : 0;
-    cursorY =
-      panelY + Math.max(panelH, chipRows ? chipRows * (chipH + 12) - 12 : 0);
+    cursorY = panelY + Math.max(panelBoxH, chipsH);
   } else if (chips.length) {
     const cols = Math.min(hasMap ? 2 : 4, chips.length);
     const chipW2 = (textW - (cols - 1) * 14) / cols;

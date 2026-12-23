@@ -15,6 +15,7 @@ import {severityColorOf} from './labels.ts';
 import {
   capCodePoints,
   cleanText,
+  formatJstShort,
   stripPictographs,
   textEm,
   wrapText,
@@ -530,7 +531,7 @@ export function primaryMetricOf(event: EventCardInput): PrimaryMetric | null {
       case 'evacuation':
         return {label: '避難情報', value: '解除', color: green};
       case 'road-closure':
-        return {label: '規制内容', value: '解除', color: green};
+        return {label: '規制種別', value: '解除', color: green};
       case 'warning':
       case 'marine-warning':
         return {label: '状態', value: '解除済み', color: green};
@@ -653,16 +654,28 @@ export function primaryMetricOf(event: EventCardInput): PrimaryMetric | null {
       color: severityColorOf(event.severity),
     };
   }
-  if (event.kind === 'road-closure') {
-    const m = cleanText(event.title).match(
-      /(全面通行止|通行止|片側交互通行|車線規制|速度規制)/,
-    );
-    if (m) {
+  if (event.kind === 'road-closure' || event.kind === 'traffic-anomaly') {
+    // 🚧 規制種別は構造化metadataを優先し、無い場合だけ
+    // タイトルに明記された規制語へフォールバックする。
+    const restrictionType = metaText(m, ['roadRestrictionType'], 20);
+    if (restrictionType) {
       return {
-        label: '規制内容',
-        value: m[1]!,
+        label: '規制種別',
+        value: restrictionType,
         color: severityColorOf(event.severity),
       };
+    }
+    if (event.kind === 'road-closure') {
+      const titleMatch = cleanText(event.title).match(
+        /(全面通行止|通行止|片側交互通行|車線規制|速度規制)/,
+      );
+      if (titleMatch) {
+        return {
+          label: '規制種別',
+          value: titleMatch[1]!,
+          color: severityColorOf(event.severity),
+        };
+      }
     }
   }
   const phenomena = Array.isArray(m.phenomena)
@@ -1075,8 +1088,57 @@ export function factChips(
       });
     }
   }
+  // 🚧 道路規制の諸元チップ（規制種別は主指標パネルが担う）。
+  // metadata直読みで、null・空文字・不正値の項目は出さない。
+  // 区間はroadSection（互換section）優先、無ければ始点〜終点。
+  // 延長は規制区間の長さで渋滞長ではないため「規制延長」とする。
+  // 終了状態では継続中の諸元を出さない（他種別と同じ扱い）。
+  let roadChipCount = 0;
+  if (
+    !isClosedCardEvent(event) &&
+    (event.kind === 'road-closure' || event.kind === 'traffic-anomaly')
+  ) {
+    const roadChip = (label: string, value: string) => {
+      if (!value) return;
+      chips.push({label, value});
+      roadChipCount++;
+    };
+    const sectionStart = metaText(m, ['roadSectionStart'], 16);
+    const sectionEnd = metaText(m, ['roadSectionEnd'], 16);
+    const section =
+      metaText(m, ['roadSection', 'section'], 24) ||
+      (sectionStart && sectionEnd
+        ? `${sectionStart}〜${sectionEnd}`
+        : sectionStart || sectionEnd);
+    const lengthKm = rangedValue(m.roadSectionLengthKm, 0, 1000);
+    roadChip('路線', metaText(m, ['roadName'], 20));
+    roadChip('区間', section);
+    roadChip('方向', metaText(m, ['roadDirection'], 12));
+    roadChip('原因', metaText(m, ['roadCause', 'cause'], 20));
+    roadChip(
+      '規制延長',
+      lengthKm !== null && lengthKm > 0 ? `${formatMeasure(lengthKm)}km` : '',
+    );
+    roadChip(
+      '開始',
+      formatJstShort(
+        typeof m.restrictionStartedAt === 'string'
+          ? m.restrictionStartedAt
+          : null,
+      ) ?? '',
+    );
+    roadChip(
+      '解除予定',
+      formatJstShort(
+        typeof m.restrictionScheduledEndAt === 'string'
+          ? m.restrictionScheduledEndAt
+          : null,
+      ) ?? '',
+    );
+  }
   if (
     region &&
+    roadChipCount === 0 &&
     !headline.includes(region) &&
     !(subtitle ?? '').includes(region) &&
     primary?.label !== '対象地域'
@@ -1164,10 +1226,6 @@ export function factChips(
         event.kind === 'volcano' ? {type: 'volcano', value: level} : undefined,
     });
   }
-  const cause = typeof m.cause === 'string' ? cleanText(m.cause, 40) : '';
-  if (cause && event.kind === 'road-closure' && !headline.includes(cause)) {
-    chips.push({label: '原因', value: cause});
-  }
   const restoration =
     typeof m.restorationEstimate === 'string'
       ? cleanText(m.restorationEstimate, 40)
@@ -1196,7 +1254,9 @@ export function factChips(
         `${lon >= 0 ? '東経' : '西経'}${Math.abs(lon).toFixed(1)}度`,
     });
   }
-  return chips.slice(0, 4);
+  // 🚧 道路規制は主指標（規制種別）＋諸元チップ7件まで出すため
+  // 枠を広げる（描画側がチップを小さくして収める）。他は4件。
+  return chips.slice(0, roadChipCount > 0 ? 7 : 4);
 }
 
 const ACTION_KEYWORDS = [

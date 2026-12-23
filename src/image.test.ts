@@ -534,7 +534,7 @@ describe('flash image svg', () => {
       occurredAt: '2026-12-12T06:40:00.000Z',
       metadata: {cause: '舗装工事'},
     });
-    expect(road).toContain('規制内容');
+    expect(road).toContain('規制種別');
     expect(road).toContain('発表 12月12日 15:40');
     expect(road).not.toContain('対象地域');
     expect(road).toContain('規制期間と迂回路');
