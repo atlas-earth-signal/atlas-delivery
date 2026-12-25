@@ -1,5 +1,7 @@
 # Self-hosted map tiles (offline / LAN)
 
+[English](self-hosted-tiles.md) | [日本語](self-hosted-tiles.ja.md)
+
 ATLAS can serve map tiles itself, so the console map works without
 contacting external tile providers — useful offline, on a LAN, or
 when provider terms do not fit your deployment. No tile data is
