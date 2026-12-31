@@ -1,97 +1,47 @@
-# Self-hosted map tiles (offline / LAN)
+# 地図タイルの自前配信（オフライン／LAN）
 
-[English](self-hosted-tiles.md) | [日本語](self-hosted-tiles.ja.md)
+[English](self-hosted-tiles.en.md) | [日本語](self-hosted-tiles.md)
 
-ATLAS can serve map tiles itself, so the console map works without
-contacting external tile providers — useful offline, on a LAN, or
-when provider terms do not fit your deployment. No tile data is
-bundled with ATLAS (capacity and licensing); you build or obtain
-tiles from a source whose licence allows it, then point ATLAS at
-them.
+ATLASは地図タイルを自前で配信できるため、コンソールの地図は外部のタイル提供元へ接続しなくても動きます。オフラインやLAN内での利用、提供元の規約が運用に合わない場合に使えます。タイルデータはATLASに同梱されていません（容量とライセンスのため）。ライセンス上利用できる出典からタイルを生成または入手し、ATLASへ指定してください。
 
-## Configure
+## 設定
 
 ```sh
-# Directory of XYZ tiles, or a single .mbtiles file:
-ATLAS_MAP_TILE_SOURCE=/srv/atlas/tiles        # or /srv/atlas/japan.mbtiles
-# Attribution shown on the map (required by most data licences).
-# Overrides the MBTiles metadata attribution when set.
+# XYZタイルのディレクトリ、または単一の .mbtiles ファイル:
+ATLAS_MAP_TILE_SOURCE=/srv/atlas/tiles        # または /srv/atlas/japan.mbtiles
+# 地図に表示する帰属表示（多くのデータライセンスで必須）。
+# 設定するとMBTilesメタデータの帰属表示を上書きします。
 ATLAS_MAP_TILE_SOURCE_ATTRIBUTION="© OpenStreetMap contributors"
 ```
 
-When `ATLAS_MAP_TILE_SOURCE` is set, a 「自前ホスト（オフライン）」
-layer appears in the console map and becomes the default layer
-(unless `ATLAS_MAP_TILE_LAYER` explicitly picks another). Tiles are
-served at `GET /tiles/{z}/{x}/{y}.png` with ETag/`Cache-Control`
-revalidation; missing tiles return 404 and the map falls back to the
-schematic view if no tile loads at all. Tiles are served
-unauthenticated, like the console itself — do not host tiles you
-would not show to anyone who can reach the console. A configured but
-missing/invalid source fails startup with an explicit error.
+`ATLAS_MAP_TILE_SOURCE` を設定すると、コンソール地図に「自前ホスト（オフライン）」レイヤーが現れて既定レイヤーになります（`ATLAS_MAP_TILE_LAYER` で明示的に別レイヤーを選んだ場合を除く）。タイルは `GET /tiles/{z}/{x}/{y}.png` で配信され、ETag／`Cache-Control` による再検証に対応します。タイルが無い場合は404を返し、タイルが1枚も読み込めなければ地図は模式図表示へフォールバックします。タイルはコンソール自体と同様に認証なしで配信されます。コンソールへ到達できる全員に見せてよいタイルだけを置いてください。設定した出典が存在しない／不正な場合は、明示的なエラーで起動に失敗します。
 
-Supported formats:
+対応形式:
 
-| Format | Layout | Notes |
+| 形式 | レイアウト | 備考 |
 |---|---|---|
-| Directory | `{z}/{x}/{y}.png\|jpg\|jpeg\|webp` | What most generators emit; easy to rsync/inspect; many small files |
-| MBTiles | single SQLite file | One artifact to copy/backup; `metadata` supplies format/attribution/zoom range; TMS row flip handled by ATLAS |
+| ディレクトリ | `{z}/{x}/{y}.png\|jpg\|jpeg\|webp` | 多くの生成ツールが出力する形式。rsyncや確認が容易だが、ファイル数は多い |
+| MBTiles | 単一のSQLiteファイル | コピー／バックアップが1ファイルで済む。`metadata` が形式・帰属・ズーム範囲を持ち、TMSの行反転はATLAS側で処理する |
 
-PMTiles is not supported: it needs range-request directory
-parsing (or a client library), and its main benefit — one file —
-is already covered by MBTiles for a server that runs SQLite anyway.
+PMTilesには対応していません。rangeリクエストによるディレクトリ解析（またはクライアントライブラリ）が必要で、主な利点である単一ファイルは、SQLiteを使うサーバーではMBTilesで既に満たされているためです。
 
-## Build tiles from licensed data
+## ライセンスのあるデータからタイルを作る
 
-Pick a data source first; the licence decides what you may do:
+まずデータ出典を選んでください。できることはライセンスで決まります。
 
-- **OpenStreetMap data** is © OpenStreetMap contributors under the
-  [ODbL](https://www.openstreetmap.org/copyright): attribution is
-  required, and derived databases carry share-alike obligations.
-  Download an extract (e.g. Japan from
-  [Geofabrik](https://download.geofabrik.de/asia/japan.html)) rather
-  than scraping `tile.openstreetmap.org` — bulk downloading provider
-  tiles is prohibited by the
-  [OSM tile usage policy](https://operations.osmfoundation.org/policies/tiles/)
-  and by GSI's terms alike. Generate your own tiles from the data.
-- **国土地理院 (GSI) data**: GSI tiles/data may be used under the
-  [地理院タイル利用規約](https://maps.gsi.go.jp/development/ichiran.html)
-  and the [国土地理院コンテンツ利用規約](https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html)
-  (attribution 「国土地理院」; some datasets need source citation or
-  approval for derived products). Downloading GSI tiles in bulk to
-  re-host them is not the intended use — use their published data
-  (e.g. 基盤地図情報) or keep using the online GSI layers ATLAS
-  already supports.
-- **Natural Earth** is public domain and needs no attribution, but
-  it is small-scale reference geography, not street-level mapping.
+- **OpenStreetMapデータ**は © OpenStreetMap contributors、[ODbL](https://www.openstreetmap.org/copyright) です。帰属表示が必須で、派生データベースには継承（share-alike）義務があります。`tile.openstreetmap.org` をスクレイピングせず、抽出データ（例: [Geofabrik](https://download.geofabrik.de/asia/japan.html) の日本分）をダウンロードしてください。提供元タイルの大量ダウンロードは [OSMタイル利用ポリシー](https://operations.osmfoundation.org/policies/tiles/) でも地理院タイルの規約でも禁止されています。データから自分のタイルを生成してください。
+- **国土地理院（GSI）データ**: 地理院タイル／データは[地理院タイル利用規約](https://maps.gsi.go.jp/development/ichiran.html)と[国土地理院コンテンツ利用規約](https://www.gsi.go.jp/kikakuchousei/kikakuchousei40182.html)に基づいて利用できます（帰属表示「国土地理院」。一部のデータセットでは出典明示や派生成果物への承認が必要です）。地理院タイルを大量にダウンロードして再配信するのは想定された使い方ではありません。公開データ（基盤地図情報など）を使うか、ATLASが既に対応しているオンラインの地理院レイヤーを使い続けてください。
+- **Natural Earth**はパブリックドメインで帰属表示も不要ですが、小縮尺の参照用地理情報であり、街路レベルの地図ではありません。
 
-Typical OSM-based pipelines (run on your own machine; sizes are for
-a Japan extract, zoom 5–14 is a practical range for this console):
+OSMベースの典型的な生成手順（自分のマシンで実行。容量は日本抽出分、ズーム5〜14がこのコンソールでは実用範囲）:
 
-1. **tilemaker** (vector tiles → MBTiles, then render or serve
-   vector): `tilemaker --input japan.osm.pbf --output japan.mbtiles`
-   produces *vector* MBTiles (PBF), which this console does not
-   render. Use it if you also run a vector renderer.
-2. **Planetiler** similarly produces vector MBTiles/PMTiles from an
-   OSM extract in minutes. Same vector caveat.
-3. **Raster tiles directly**: render with a style + renderer you
-   control, e.g. MapLibre GL Native / `tileserver-gl` (serves raster
-   from MBTiles), or generate a directory tree with a tool such as
-   `gdal2tiles.py` from a georeferenced raster you have rights to
-   (e.g. your own hillshade/orthophoto, or GSI 基盤地図情報 rendered
-   by QGIS). Output must be XYZ `{z}/{x}/{y}.png` (or jpg/webp).
-4. **tippecanoe** builds vector tilesets from GeoJSON — useful for
-   overlay data, not a basemap by itself.
+1. **tilemaker**（ベクタータイル→MBTiles。その後描画またはベクター配信）: `tilemaker --input japan.osm.pbf --output japan.mbtiles` は*ベクター*MBTiles（PBF）を生成しますが、このコンソールは描画しません。ベクター描画も併用する場合に使ってください。
+2. **Planetiler**も同様に、OSM抽出分から数分でベクターMBTiles／PMTilesを生成します。ベクターである点の注意は同じです。
+3. **ラスタータイルを直接生成**: 自分で管理するスタイル＋描画ツール、例えば MapLibre GL Native／`tileserver-gl`（MBTilesからラスター配信）、または権利を持つ地理参照ラスターから `gdal2tiles.py` でディレクトリツリーを生成します（自分の陰影起伏図／オルソ画像、QGISで描画した基盤地図情報など）。出力はXYZ `{z}/{x}/{y}.png`（またはjpg/webp）である必要があります。
+4. **tippecanoe**はGeoJSONからベクタータイルセットを作ります。オーバーレイデータ向けで、単独では背景地図になりません。
 
-Whatever you build, keep the attribution from your data licence in
-`ATLAS_MAP_TILE_SOURCE_ATTRIBUTION` (or the MBTiles `metadata`
-`attribution` row) so it is displayed on the map, and respect
-share-alike terms if you redistribute derived tile databases.
+何で生成する場合も、データライセンスの帰属表示を `ATLAS_MAP_TILE_SOURCE_ATTRIBUTION`（またはMBTiles `metadata` の `attribution` 行）に保持して地図に表示し、派生タイルデータベースを再配布する場合は継承条件を守ってください。
 
-## Sizing
+## 容量の目安
 
-Tile counts grow ×4 per zoom level. Japan at z5–12 is on the order
-of 10⁵ tiles (a few hundred MB as PNG); z14 pushes past 10⁶. Prefer
-MBTiles for large sets, limit zoom to what the console needs
-(overview to city level), and consider jpg/webp for photographic
-layers. The server reads tiles on demand; no index or preload step
-is needed.
+タイル数はズームレベルごとに×4になります。日本のz5〜12は10⁵枚程度（PNGで数百MB）、z14では10⁶枚を超えます。大きなセットにはMBTilesを推奨し、ズームはコンソールに必要な範囲（概観〜市街地レベル）に絞り、写真系レイヤーではjpg/webpも検討してください。サーバーはタイルをオンデマンドで読むため、索引や事前読み込みは不要です。

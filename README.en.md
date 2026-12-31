@@ -38,8 +38,8 @@ not happen until explicitly enabled. Settings come from core's
 - In dry-run, jobs are recorded as `dry-run` and are not sent. Jobs
   already consumed in dry-run are not resent after switching to live.
 
-See [docs/known-limitations.md](docs/known-limitations.md) for known
-limitations, and [docs/self-hosted-tiles.md](docs/self-hosted-tiles.md)
+See [docs/known-limitations.md](docs/known-limitations.en.md) for known
+limitations, and [docs/self-hosted-tiles.md](docs/self-hosted-tiles.en.md)
 for serving map tiles yourself.
 
 ## Development
@@ -51,7 +51,7 @@ npm run verify
 
 Node.js 22 or later is required.
 
-Dependency updates and rollback: see [docs/dependencies.md](docs/dependencies.md).
+Dependency updates and rollback: see [docs/dependencies.md](docs/dependencies.en.md).
 
 ## License
 

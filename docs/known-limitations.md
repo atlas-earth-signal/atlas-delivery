@@ -1,38 +1,21 @@
-# Known limitations (delivery)
+# 既知の制限（delivery）
 
-[English](known-limitations.md) | [日本語](known-limitations.ja.md)
+[English](known-limitations.en.md) | [日本語](known-limitations.md)
 
-Known limitations around alert card rendering and notification
-delivery.
+速報カード描画と通知配信に関する既知の制限です。
 
-## Alert cards
+## 速報カード
 
-- Per-station intensity cells are not drawn, because the ingestion side
-  does not carry structured per-station intensity. Prefectures are
-  colored only when the source provides per-area intensity in
-  `metadata.intensityAreas`.
-- Values shown on cards (typhoon wind speeds, river reference water
-  levels, dam storage, and so on) use only values that actually exist
-  in `metadata`. Missing items are omitted, never estimated. When a
-  dam's outflow is unknown, the card says "放流状況不明" (discharge
-  status unknown) rather than "放流なし" (no discharge).
-- Outage cards render the municipality list and service-area totals
-  passed in `metadata.outageMunicipalities` / `metadata.outageScope`.
-  Aggregating outage events from the same operator into that metadata
-  is the caller's responsibility; the sender does not aggregate.
+- 観測点ごとの震度セルは描画しません。取り込み側が構造化された観測点震度を持たないためです。都道府県が色付けされるのは、出典が `metadata.intensityAreas` に地域別震度を提供する場合のみです。
+- カードに載せる諸元（台風の風速、河川の基準水位、ダムの貯水量など）は `metadata` に実在する値だけを使います。値が無い項目は省略し、推定で補いません。ダムの放流量が不明な場合は「放流なし」とは表示せず「放流状況不明」とします。
+- 停電カードは `metadata.outageMunicipalities` / `metadata.outageScope` に渡された市区町村一覧と管内集計を描画します。同じ事業者の停電イベントを集約してこの metadata を作るのは呼び出し側の責務で、配信側（sender）は集約を行いません。
 
-## Image attachment
+## 画像添付
 
-- All 34 kinds are eligible for attachment, but attachment itself is
-  disabled by default (`flashImageAttach` /
-  `ATLAS_FLASH_IMAGE_ATTACH`).
-- Image attachment applies to event jobs only, not digest jobs.
-- PNG conversion needs the optional dependency `@resvg/resvg-js` and a
-  CJK font. If either is missing, SVG is attached instead. If image
-  generation fails, delivery continues text-only.
+- 添付対象は全34種別ですが、添付自体は既定で無効です（`flashImageAttach` / `ATLAS_FLASH_IMAGE_ATTACH`）。
+- 画像添付はイベントジョブのみで、ダイジェストジョブには添付しません。
+- PNG化には任意依存 `@resvg/resvg-js` とCJKフォントが必要です。どちらかが無い場合はSVGを添付します。画像生成に失敗した場合はテキストのみで配信を続けます。
 
-## Delivery
+## 配信
 
-- The default delivery mode is dry-run (`deliveryMode` /
-  `ATLAS_DELIVERY_MODE`). Jobs consumed in dry-run are not resent after
-  switching to live.
+- 配信モードの既定は dry-run です（`deliveryMode` / `ATLAS_DELIVERY_MODE`）。dry-run で消化済みのジョブは、後から live に切り替えても再送されません。

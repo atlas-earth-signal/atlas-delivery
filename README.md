@@ -27,7 +27,7 @@ npm install @atlas-earth-signal/earth-signal-delivery
 - PNG化には任意依存 `@resvg/resvg-js` とCJKフォントが必要です。どちらかが無い場合はSVGへフォールバックし、画像生成自体に失敗した場合はテキストのみで配信を続けます（配信は止めません）。
 - dry-run ではジョブは `dry-run` として記録され、送信されません。後から live に切り替えても、dry-run で消化済みのジョブは再送されません。
 
-既知の制限は [docs/known-limitations.ja.md](docs/known-limitations.ja.md)、地図タイルの自前配信は [docs/self-hosted-tiles.ja.md](docs/self-hosted-tiles.ja.md) を参照してください。
+既知の制限は [docs/known-limitations.md](docs/known-limitations.md)、地図タイルの自前配信は [docs/self-hosted-tiles.md](docs/self-hosted-tiles.md) を参照してください。
 
 ## 開発・テスト
 
@@ -38,7 +38,7 @@ npm run verify
 
 Node.js 22 以上が必要です。
 
-依存関係の更新・戻し手順は [docs/dependencies.ja.md](docs/dependencies.ja.md) を参照してください。
+依存関係の更新・戻し手順は [docs/dependencies.md](docs/dependencies.md) を参照してください。
 
 ## ライセンス
 
