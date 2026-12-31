@@ -1,59 +1,45 @@
 # earth-signal-delivery
 
-[English](README.md) | [日本語](README.ja.md)
+[日本語](README.md) | [English](README.en.md)
 
-A library for generating disaster-information alert card images and
-delivering notifications. It provides alert cards including earthquake
-intensity distribution maps, Discord embeds and live posts, webhook
-delivery, and approval / digest aggregation.
+災害情報の速報カード画像生成と通知配信のライブラリです。地震の震度分布図を含む速報カード、Discord向け埋め込み・ライブ投稿、Webhook配信、承認・ダイジェスト集約を提供します。
 
-## Quick start
+## クイックスタート
 
 ```sh
 npm install @atlas-earth-signal/earth-signal-delivery
 ```
 
-Card image QA can be run with `npm run flash-qa:check` and
-`npm run embed-qa:check`.
+カード画像のQAは `npm run flash-qa:check` と `npm run embed-qa:check` で実行できます。
 
-## Configuration
+## 設定
 
-Defaults are on the safe side: real delivery and image attachment do
-not happen until explicitly enabled. Settings come from core's
-`AtlasConfig` (environment variables are read on that side).
+安全側の既定値になっています。実配信と画像添付は明示的に有効化するまで行われません。設定は core の `AtlasConfig`（環境変数はその読み込み側）で指定します。
 
-| Setting | Environment variable | Default | Description |
+| 設定 | 環境変数 | 既定値 | 内容 |
 | --- | --- | --- | --- |
-| `deliveryMode` | `ATLAS_DELIVERY_MODE` | `dry-run` | Records decisions without sending. Real delivery requires explicitly setting `live` and configuring a destination (webhook / bot) |
-| `flashImageAttach` | `ATLAS_FLASH_IMAGE_ATTACH` | off | Alert image attachment. All 34 kinds (`FLASH_IMAGE_KINDS`) are eligible, but attachment itself is disabled by default |
-| `flashImagePng` | `ATLAS_FLASH_IMAGE_PNG` | `auto` | Tries PNG conversion and falls back to attaching SVG when that is not possible. With `off`, always SVG |
-| `flashFontPath` | `ATLAS_FLASH_FONT_PATH` | unset | CJK font file/directory used for PNG conversion. When unset, system fonts are searched |
+| `deliveryMode` | `ATLAS_DELIVERY_MODE` | `dry-run` | 送信せず判定だけを記録します。実配信は `live` を明示し、配信先（Webhook / Bot）の設定が必要です |
+| `flashImageAttach` | `ATLAS_FLASH_IMAGE_ATTACH` | off | 速報画像の添付。対象は全34種別（`FLASH_IMAGE_KINDS`）ですが、添付自体は既定で無効です |
+| `flashImagePng` | `ATLAS_FLASH_IMAGE_PNG` | `auto` | PNG化を試み、できない場合はSVGを添付します。`off` では常にSVGです |
+| `flashFontPath` | `ATLAS_FLASH_FONT_PATH` | 未設定 | PNG化に使うCJKフォントのファイル／ディレクトリ。未設定時はシステムフォントを探索します |
 
-- Image attachment applies to event jobs only; digest jobs never get
-  images attached.
-- PNG conversion needs the optional dependency `@resvg/resvg-js` and a
-  CJK font. If either is missing, it falls back to SVG; if image
-  generation itself fails, delivery continues text-only (delivery does
-  not stop).
-- In dry-run, jobs are recorded as `dry-run` and are not sent. Jobs
-  already consumed in dry-run are not resent after switching to live.
+- 画像添付はイベントジョブのみが対象で、ダイジェストジョブには画像を添付しません。
+- PNG化には任意依存 `@resvg/resvg-js` とCJKフォントが必要です。どちらかが無い場合はSVGへフォールバックし、画像生成自体に失敗した場合はテキストのみで配信を続けます（配信は止めません）。
+- dry-run ではジョブは `dry-run` として記録され、送信されません。後から live に切り替えても、dry-run で消化済みのジョブは再送されません。
 
-See [docs/known-limitations.md](docs/known-limitations.md) for known
-limitations, and [docs/self-hosted-tiles.md](docs/self-hosted-tiles.md)
-for serving map tiles yourself.
+既知の制限は [docs/known-limitations.ja.md](docs/known-limitations.ja.md)、地図タイルの自前配信は [docs/self-hosted-tiles.ja.md](docs/self-hosted-tiles.ja.md) を参照してください。
 
-## Development
+## 開発・テスト
 
 ```sh
 npm ci
 npm run verify
 ```
 
-Node.js 22 or later is required.
+Node.js 22 以上が必要です。
 
-Dependency updates and rollback: see [docs/dependencies.md](docs/dependencies.md).
+依存関係の更新・戻し手順は [docs/dependencies.ja.md](docs/dependencies.ja.md) を参照してください。
 
-## License
+## ライセンス
 
-MIT License (see `LICENSE`). Third-party licenses are listed in
-`THIRD_PARTY_LICENSES.md`.
+MIT License（`LICENSE` 参照）。第三者ライセンスは `THIRD_PARTY_LICENSES.md` に記載しています。
